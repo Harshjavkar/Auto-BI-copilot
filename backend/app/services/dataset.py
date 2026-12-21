@@ -1,0 +1,205 @@
+"""Dataset schema inspection for CSV and SQLite files.
+
+CSV is inspected through DuckDB's ``read_csv_auto``. SQLite is opened strictly
+read-only (``file:...?mode=ro``, ``uri=True``) via the standard sqlite3 module;
+no user-supplied SQL is ever executed.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from typing import Optional
+
+import duckdb
+
+from ..core.errors import UploadError
+from .storage import sanitize_sql_identifier
+
+
+def _unique_columns(raw_names: list[str]) -> list[tuple[str, Optional[str]]]:
+    """Rename duplicate/empty column names to safe unique identifiers.
+
+    Returns a list of ``(safe_name, original_name)`` pairs where
+    ``original_name`` is None when the safe name equals the original.
+    """
+    result: list[tuple[str, Optional[str]]] = []
+    seen: dict[str, int] = {}
+    for raw in raw_names:
+        original = raw
+        safe = _safe_column_name(raw)
+        if safe in seen:
+            seen[safe] += 1
+            safe = f"{safe}_{seen[safe]}"
+        else:
+            seen[safe] = 0
+        result.append((safe, None if safe == original else original))
+    return result
+
+
+def _safe_column_name(raw: str) -> str:
+    safe = "".join(ch if (ch.isalnum() or ch == "_") else "_" for ch in raw)
+    safe = safe.strip("_")
+    if not safe or safe[0].isdigit():
+        safe = "col_" + safe
+    return safe or "col"
+
+
+def _original_header(text: str) -> list[str]:
+    """Parse the first CSV record to obtain the raw (untrusted) header names."""
+    import csv
+    import io
+
+    for row in csv.reader(io.StringIO(text)):
+        return row
+    return []
+
+
+def inspect_csv(path: str, display_name: str) -> dict:
+    """Return ``{"tables": [...]}`` for a CSV file."""
+    table_name = _table_name_from_display(display_name)
+    import tempfile
+
+    # Normalize encoding to UTF-8 for DuckDB inspection (handles BOM / latin-1).
+    with open(path, "rb") as f:
+        raw = f.read()
+    text = _decode_text(raw)
+    raw_header = _original_header(text)
+    # newline="" preserves the source line endings; on Windows the default
+    # translation would turn CRLF into CRCRLF and break CSV parsing.
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".csv", delete=False, encoding="utf-8", newline=""
+    ) as tmp:
+        tmp.write(text)
+        tmp_path = tmp.name
+    try:
+        con = duckdb.connect(database=":memory:")
+        try:
+            type_rows = con.execute(
+                f"DESCRIBE SELECT * FROM read_csv_auto('{_duckdb_path(tmp_path)}', header=true)"
+            ).fetchall()
+            # DuckDB DESCRIBE returns 6 fields per row; take name and type.
+            columns = [{"name": str(row[0]), "data_type": str(row[1])} for row in type_rows]
+            columns = _apply_column_names(
+                columns, raw_header=raw_header or [c["name"] for c in columns]
+            )
+            count_row = con.execute(
+                f"SELECT count(*) FROM read_csv_auto('{_duckdb_path(tmp_path)}', header=true)"
+            ).fetchone()
+            row_count = count_row[0] if count_row else 0
+        finally:
+            con.close()
+    finally:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+
+    return {
+        "tables": [
+            {
+                "name": table_name,
+                "row_count": int(row_count),
+                "columns": columns,
+            }
+        ]
+    }
+
+
+def _duckdb_path(path: str) -> str:
+    """Normalize a Windows path for use inside a DuckDB SQL string literal."""
+    return path.replace("\\", "/")
+
+
+def _decode_text(raw: bytes) -> str:
+    if b"\x00" in raw:
+        raise UploadError(
+            "invalid_content",
+            "CSV file contains binary data (NUL bytes).",
+            status_code=422,
+        )
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def _table_name_from_display(display_name: str) -> str:
+    stem = display_name.rsplit(".", 1)[0] if "." in display_name else display_name
+    return sanitize_sql_identifier(stem) or "dataset"
+
+
+def _apply_column_names(columns, raw_header):
+    # Use the true raw header for original_name metadata when available.
+    header = list(raw_header or [])
+    names = header if len(header) == len(columns) else [c["name"] for c in columns]
+    renamed = _unique_columns(names)
+    out = []
+    for col, (safe, original) in zip(columns, renamed, strict=False):
+        out.append(
+            {
+                "name": safe,
+                "original_name": original,
+                "data_type": col["data_type"],
+            }
+        )
+    return out
+
+
+def inspect_sqlite(path: str) -> dict:
+    """Return ``{"tables": [...]}`` for a SQLite database opened read-only."""
+    uri = f"file:{_duckdb_path(os.path.abspath(path))}?mode=ro"
+    try:
+        con = sqlite3.connect(uri, uri=True)
+    except sqlite3.DatabaseError as exc:
+        raise UploadError(
+            "invalid_content",
+            "SQLite database is corrupt or cannot be opened read-only.",
+            status_code=422,
+        ) from exc
+
+    try:
+        try:
+            rows = con.execute(
+                "SELECT name, type FROM sqlite_master "
+                "WHERE type IN ('table', 'view') "
+                "AND name NOT LIKE 'sqlite_%' "
+                "ORDER BY name"
+            ).fetchall()
+        except sqlite3.DatabaseError as exc:
+            raise UploadError(
+                "invalid_content",
+                "SQLite database is corrupt or unreadable.",
+                status_code=422,
+            ) from exc
+
+        if not rows:
+            raise UploadError(
+                "invalid_content",
+                "SQLite database contains no user tables or views.",
+                status_code=422,
+            )
+
+        tables = []
+        for name, _kind in rows:
+            safe_name = '"' + name.replace('"', '""') + '"'
+            pragma = con.execute(f"PRAGMA table_info({safe_name})").fetchall()
+            columns = [
+                {"name": col[1], "data_type": str(col[2]) if col[2] else "UNKNOWN"}
+                for col in pragma
+            ]
+            columns = _apply_column_names(columns, raw_header=[c["name"] for c in columns])
+            try:
+                row_count = con.execute(f"SELECT count(*) FROM {safe_name}").fetchone()[0]
+            except sqlite3.DatabaseError:
+                row_count = 0
+            tables.append(
+                {
+                    "name": name,
+                    "row_count": int(row_count),
+                    "columns": columns,
+                }
+            )
+        return {"tables": tables}
+    finally:
+        con.close()
