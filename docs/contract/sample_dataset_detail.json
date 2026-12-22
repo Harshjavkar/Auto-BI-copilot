@@ -1,0 +1,61 @@
+{
+  "metadata": {
+    "id": "750ce457-6b09-442e-a414-ec8f1f51e734",
+    "display_name": "orders.csv",
+    "kind": "csv",
+    "size_bytes": 33916,
+    "created_at": "2026-12-22T10:58:46.701844",
+    "status": "ready"
+  },
+  "schema": {
+    "tables": [
+      {
+        "name": "orders",
+        "row_count": 500,
+        "columns": [
+          {
+            "name": "order_id",
+            "original_name": null,
+            "data_type": "BIGINT"
+          },
+          {
+            "name": "order_date",
+            "original_name": null,
+            "data_type": "DATE"
+          },
+          {
+            "name": "category",
+            "original_name": null,
+            "data_type": "VARCHAR"
+          },
+          {
+            "name": "region",
+            "original_name": null,
+            "data_type": "VARCHAR"
+          },
+          {
+            "name": "amount_text",
+            "original_name": null,
+            "data_type": "DOUBLE"
+          },
+          {
+            "name": "quantity",
+            "original_name": null,
+            "data_type": "BIGINT"
+          },
+          {
+            "name": "customer_email",
+            "original_name": null,
+            "data_type": "VARCHAR"
+          },
+          {
+            "name": "notes",
+            "original_name": null,
+            "data_type": "VARCHAR"
+          }
+        ]
+      }
+    ]
+  },
+  "profile_summary": null
+}

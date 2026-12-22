@@ -23,6 +23,7 @@ from ..schemas import (  # noqa: E402
     DatasetUploadResponse,
     TableInfo,
 )
+from ..schemas.dataset import ProfileSummary
 from ..services import dataset as dataset_service
 from ..services.profiler import (
     _PREVIEW_LIMIT_CAP,
@@ -247,15 +248,6 @@ def delete_dataset(
     db.add(row)
     db.commit()
     return None
-
-
-def _get_dataset_or_404(dataset_id: str, db: Session):
-    from ..models import dataset as dataset_model
-
-    row = db.get(dataset_model.Dataset, dataset_id)
-    if row is None or row.status != "ready":
-        raise NotFoundError("Dataset not found")
-    return row
 
 
 @router.get("/datasets/{dataset_id}/profile", response_model=DatasetProfile)

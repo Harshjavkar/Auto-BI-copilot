@@ -34,3 +34,6 @@ profile.json
 Thumbs.db
 .vscode/
 .idea/
+
+__pycache__/
+*.py[cod]

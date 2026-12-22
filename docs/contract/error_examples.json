@@ -1,0 +1,48 @@
+{
+  "422_malformed_id": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Invalid dataset id 'not-a-uuid'."
+      }
+    }
+  },
+  "404_unknown_id": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Dataset not found"
+      }
+    }
+  },
+  "415_bad_extension": {
+    "status": 415,
+    "body": {
+      "error": {
+        "code": "unsupported_media_type",
+        "message": "Unsupported file extension '.txt'. Allowed: .csv, .db, .sqlite, .sqlite3"
+      }
+    }
+  },
+  "422_empty_csv": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "invalid_content",
+        "message": "CSV file is empty."
+      }
+    }
+  },
+  "413_too_large": {
+    "status": 413,
+    "body": {
+      "error": {
+        "code": "file_too_large",
+        "message": "File exceeds 1 MB limit."
+      }
+    },
+    "note": "Captured via real HTTP server started with MAX_UPLOAD_MB=1 for capture only; default configured limit is MAX_UPLOAD_MB=50 (50 MB)."
+  }
+}
