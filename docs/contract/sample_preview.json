@@ -1,0 +1,68 @@
+{
+  "table": "orders",
+  "columns": [
+    "order_id",
+    "order_date",
+    "category",
+    "region",
+    "amount_text",
+    "quantity",
+    "customer_email",
+    "notes"
+  ],
+  "rows": [
+    [
+      "1",
+      "2025-01-01",
+      "Electronics",
+      "North",
+      "107.35",
+      "2",
+      "[pii:email]",
+      "ok"
+    ],
+    [
+      "2",
+      "2025-02-02",
+      "electronics",
+      "South",
+      "114.7",
+      "3",
+      "[pii:email]",
+      "ok"
+    ],
+    [
+      "3",
+      "2025-03-03",
+      "ELECTRONICS",
+      "East",
+      "122.05",
+      "4",
+      "[pii:email]",
+      "ok"
+    ],
+    [
+      "4",
+      "2025-04-04",
+      "Furniture",
+      "West",
+      "129.4",
+      "5",
+      "[pii:email]",
+      "ok"
+    ],
+    [
+      "5",
+      "2025-05-05",
+      "furniture",
+      "North",
+      "136.75",
+      "6",
+      "[pii:email]",
+      "ok"
+    ]
+  ],
+  "row_count": 5,
+  "limit": 5,
+  "offset": 0
+}

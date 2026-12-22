@@ -1,0 +1,436 @@
+{
+  "dataset_id": "750ce457-6b09-442e-a414-ec8f1f51e734",
+  "profile_version": 2,
+  "generated_at": "2026-12-22T10:58:47.098883",
+  "tables": [
+    {
+      "name": "orders",
+      "row_count": 500,
+      "column_count": 8,
+      "duplicate_rows": {
+        "count": 5,
+        "percent": 1.0
+      },
+      "duplicate_sample": [
+        {
+          "order_id": "101",
+          "order_date": "2025-05-17",
+          "category": "furniture",
+          "region": "North",
+          "amount_text": "842.35",
+          "quantity": "3",
+          "customer_email": "[pii:email]",
+          "notes": "ok"
+        },
+        {
+          "order_id": "51",
+          "order_date": "2025-03-23",
+          "category": "ELECTRONICS",
+          "region": "East",
+          "amount_text": "474.85",
+          "quantity": "7",
+          "customer_email": "[pii:email]",
+          "notes": "ok"
+        },
+        {
+          "order_id": "11",
+          "order_date": "2025-11-11",
+          "category": "furniture",
+          "region": "East",
+          "amount_text": "180.85",
+          "quantity": "3",
+          "customer_email": "[pii:email]",
+          "notes": "ok"
+        }
+      ],
+      "columns": [
+        {
+          "name": "order_id",
+          "original_name": null,
+          "physical_type": "BIGINT",
+          "semantic_type": "identifier",
+          "null_count": 0,
+          "null_pct": 0.0,
+          "distinct_count": 495,
+          "distinct_pct": 99.0,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": null,
+          "datetime_stats": null,
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "11",
+              "count": 2
+            },
+            {
+              "value": "51",
+              "count": 2
+            },
+            {
+              "value": "101",
+              "count": 2
+            }
+          ],
+          "issues": [
+            {
+              "code": "DUPLICATE_KEY",
+              "severity": "critical",
+              "column": "order_id",
+              "message": "Identifier column is not unique.",
+              "count": 5,
+              "details": {
+                "distinct": 495,
+                "row_count": 500
+              }
+            }
+          ],
+          "sampled": false
+        },
+        {
+          "name": "order_date",
+          "original_name": null,
+          "physical_type": "DATE",
+          "semantic_type": "datetime",
+          "null_count": 0,
+          "null_pct": 0.0,
+          "distinct_count": 84,
+          "distinct_pct": 16.8,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": null,
+          "datetime_stats": {
+            "min": "2025-01-01",
+            "max": "2025-12-28",
+            "span_days": 361.0
+          },
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "2025-01-21",
+              "count": 7
+            },
+            {
+              "value": "2025-03-23",
+              "count": 7
+            },
+            {
+              "value": "2025-05-17",
+              "count": 7
+            }
+          ],
+          "issues": [],
+          "sampled": false
+        },
+        {
+          "name": "category",
+          "original_name": null,
+          "physical_type": "VARCHAR",
+          "semantic_type": "categorical",
+          "null_count": 0,
+          "null_pct": 0.0,
+          "distinct_count": 6,
+          "distinct_pct": 1.2,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": null,
+          "datetime_stats": null,
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "ELECTRONICS",
+              "count": 85
+            },
+            {
+              "value": "Electronics",
+              "count": 84
+            },
+            {
+              "value": "furniture",
+              "count": 84
+            }
+          ],
+          "issues": [
+            {
+              "code": "INCONSISTENT_CASE",
+              "severity": "info",
+              "column": "category",
+              "message": "2 value group(s) differ only by case/whitespace.",
+              "count": 2,
+              "details": {
+                "groups": 2
+              }
+            }
+          ],
+          "sampled": false
+        },
+        {
+          "name": "region",
+          "original_name": null,
+          "physical_type": "VARCHAR",
+          "semantic_type": "categorical",
+          "null_count": 3,
+          "null_pct": 0.6,
+          "distinct_count": 4,
+          "distinct_pct": 0.8,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": null,
+          "datetime_stats": null,
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "North",
+              "count": 127
+            },
+            {
+              "value": "East",
+              "count": 126
+            },
+            {
+              "value": "South",
+              "count": 122
+            }
+          ],
+          "issues": [],
+          "sampled": false
+        },
+        {
+          "name": "amount_text",
+          "original_name": null,
+          "physical_type": "DOUBLE",
+          "semantic_type": "float",
+          "null_count": 3,
+          "null_pct": 0.6,
+          "distinct_count": 492,
+          "distinct_pct": 98.4,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": {
+            "min": 107.35,
+            "max": 3738.25,
+            "mean": 1924.589437,
+            "median": 1922.8,
+            "std": 1047.127659,
+            "p25": 1018.75,
+            "p75": 2826.85
+          },
+          "datetime_stats": null,
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "180.85",
+              "count": 2
+            },
+            {
+              "value": "474.85",
+              "count": 2
+            },
+            {
+              "value": "842.35",
+              "count": 2
+            }
+          ],
+          "issues": [],
+          "sampled": false
+        },
+        {
+          "name": "quantity",
+          "original_name": null,
+          "physical_type": "BIGINT",
+          "semantic_type": "integer",
+          "null_count": 13,
+          "null_pct": 2.6,
+          "distinct_count": 9,
+          "distinct_pct": 1.8,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": {
+            "min": 1.0,
+            "max": 9.0,
+            "mean": 5.00616,
+            "median": 5.0,
+            "std": 2.581583,
+            "p25": 3.0,
+            "p75": 7.0
+          },
+          "datetime_stats": null,
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "3",
+              "count": 55
+            },
+            {
+              "value": "7",
+              "count": 55
+            },
+            {
+              "value": "1",
+              "count": 54
+            }
+          ],
+          "issues": [],
+          "sampled": false
+        },
+        {
+          "name": "customer_email",
+          "original_name": null,
+          "physical_type": "VARCHAR",
+          "semantic_type": "text",
+          "null_count": 9,
+          "null_pct": 1.8,
+          "distinct_count": 486,
+          "distinct_pct": 97.2,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "email",
+          "numeric_stats": null,
+          "datetime_stats": null,
+          "text_stats": {
+            "min_len": 21,
+            "max_len": 23,
+            "avg_len": 22.78
+          },
+          "top_values": [
+            {
+              "value": "[pii:email]",
+              "count": 486
+            }
+          ],
+          "issues": [
+            {
+              "code": "HIGH_CARDINALITY_TEXT",
+              "severity": "info",
+              "column": "customer_email",
+              "message": "High-cardinality text column.",
+              "count": 486,
+              "details": {
+                "distinct_pct": 97.2
+              }
+            },
+            {
+              "code": "PII_DETECTED",
+              "severity": "info",
+              "column": "customer_email",
+              "message": "Possible email values detected (100% of sampled values).",
+              "count": 0,
+              "details": {
+                "match_ratio": 1.0
+              }
+            }
+          ],
+          "sampled": false
+        },
+        {
+          "name": "notes",
+          "original_name": null,
+          "physical_type": "VARCHAR",
+          "semantic_type": "categorical",
+          "null_count": 12,
+          "null_pct": 2.4,
+          "distinct_count": 2,
+          "distinct_pct": 0.4,
+          "is_constant": false,
+          "is_unique": false,
+          "pii_hint": "none",
+          "numeric_stats": null,
+          "datetime_stats": null,
+          "text_stats": null,
+          "top_values": [
+            {
+              "value": "ok",
+              "count": 464
+            },
+            {
+              "value": " priority ",
+              "count": 24
+            }
+          ],
+          "issues": [
+            {
+              "code": "WHITESPACE_PADDING",
+              "severity": "info",
+              "column": "notes",
+              "message": "24 sampled value(s) have leading/trailing whitespace.",
+              "count": 24,
+              "details": {}
+            }
+          ],
+          "sampled": false
+        }
+      ],
+      "issues": [
+        {
+          "code": "DUPLICATE_ROWS",
+          "severity": "warning",
+          "column": null,
+          "message": "5 duplicate row(s) (1.0% of 500)",
+          "count": 5,
+          "details": {
+            "percent": 1.0
+          }
+        },
+        {
+          "code": "DUPLICATE_KEY",
+          "severity": "critical",
+          "column": "order_id",
+          "message": "Identifier column is not unique.",
+          "count": 5,
+          "details": {
+            "distinct": 495,
+            "row_count": 500
+          }
+        },
+        {
+          "code": "INCONSISTENT_CASE",
+          "severity": "info",
+          "column": "category",
+          "message": "2 value group(s) differ only by case/whitespace.",
+          "count": 2,
+          "details": {
+            "groups": 2
+          }
+        },
+        {
+          "code": "HIGH_CARDINALITY_TEXT",
+          "severity": "info",
+          "column": "customer_email",
+          "message": "High-cardinality text column.",
+          "count": 486,
+          "details": {
+            "distinct_pct": 97.2
+          }
+        },
+        {
+          "code": "PII_DETECTED",
+          "severity": "info",
+          "column": "customer_email",
+          "message": "Possible email values detected (100% of sampled values).",
+          "count": 0,
+          "details": {
+            "match_ratio": 1.0
+          }
+        },
+        {
+          "code": "WHITESPACE_PADDING",
+          "severity": "info",
+          "column": "notes",
+          "message": "24 sampled value(s) have leading/trailing whitespace.",
+          "count": 24,
+          "details": {}
+        }
+      ],
+      "sampled": false
+    }
+  ],
+  "quality_score": 73.54,
+  "warnings": [],
+  "sampled": false
+}

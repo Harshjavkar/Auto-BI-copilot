@@ -201,7 +201,6 @@ class Profiler:
     # Computation
     # ------------------------------------------------------------------ #
     def _compute(self) -> DatasetProfile:
-        settings = self.settings
         from ..core.db import get_session_factory
         from ..models import dataset as dataset_model
 
@@ -1026,7 +1025,8 @@ class Profiler:
         else:
             distinct_sql = f"SELECT count(*) FROM (SELECT DISTINCT {col_exprs} FROM {qtable})"
             try:
-                distinct_rows = int(source.execute(distinct_sql).fetchone()[0])
+                distinct_row = source.execute(distinct_sql).fetchone()
+                distinct_rows = int(distinct_row[0]) if distinct_row is not None else row_count
             except Exception:
                 distinct_rows = row_count
             dup_count = row_count - distinct_rows
@@ -1337,7 +1337,7 @@ def preview_table(
         col_names = [c["name"] for c in columns]
         for row in rows:
             out_row = []
-            for name, v in zip(col_names, row):
+            for name, v in zip(col_names, row, strict=False):
                 if name in pii_by_col:
                     out_row.append(f"[pii:{pii_by_col[name]}]" if v is not None else None)
                 else:

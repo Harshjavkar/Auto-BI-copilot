@@ -50,7 +50,7 @@ def _upload_csv(client, header, rows, filename="data.csv"):
 def _make_sqlite_bytes(tmp_path, tables):
     db_path = tmp_path / "src.db"
     con = sqlite3.connect(db_path)
-    for name, ddl, inserts in tables:
+    for _name, ddl, inserts in tables:
         con.execute(ddl)
         for ins in inserts:
             con.execute(ins)
@@ -459,7 +459,6 @@ def test_messy_dataset_expected_issues(client):
     imap = _issue_map(profile)
 
     all_codes = {code for (_, code) in imap}
-    all_cols = {col for (col, _) in imap}
 
     # Table-level duplicate rows (column is None for table-level issues).
     assert (None, "DUPLICATE_ROWS") in imap, all_codes
@@ -737,7 +736,7 @@ def test_read_only_checksum(client):
     c, settings, tmp_path = client
     header = ["id", "name"]
     rows = [[1, "a"], [2, "b"]]
-    data = _make_csv_bytes(header, rows)
+    _make_csv_bytes(header, rows)
     # stage file manually to control path
 
     # Use the real upload to get dataset_id + path.
@@ -857,8 +856,6 @@ def test_deterministic_output(client):
     dataset_id = _upload_csv(c, ["id", "name"], [[i, f"n{i}"] for i in range(30)])
     p1 = _profile(c, dataset_id)
     p2 = _profile(c, dataset_id)
-    d1 = json.dumps(p1, sort_keys=True)
-    d2 = json.dumps(p2, sort_keys=True)
     # Only generated_at may differ.
     p1_copy = dict(p1)
     p2_copy = dict(p2)
