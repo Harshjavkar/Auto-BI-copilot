@@ -1,0 +1,21 @@
+"""Pytest configuration and shared test fixtures.
+
+Provides a :func:`tmp_settings` fixture that overrides DATA_DIR to a temporary
+directory so tests never touch the real ``data/`` tree.
+"""
+
+from __future__ import annotations
+
+import pytest
+from app.core import config as config_module
+from app.core.config import Settings
+
+
+@pytest.fixture
+def tmp_settings(tmp_path, monkeypatch):
+    """Override DATA_DIR to a temp dir and clear the settings cache."""
+    config_module.get_settings.cache_clear()
+    settings = Settings(DATA_DIR=str(tmp_path / "data"))
+    monkeypatch.setattr(config_module, "settings", settings, raising=False)
+    monkeypatch.setattr(config_module, "get_settings", lambda: settings, raising=False)
+    return settings

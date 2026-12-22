@@ -1,0 +1,20 @@
+Metadata-Version: 2.4
+Name: auto-bi-copilot
+Version: 0.1.0
+Summary: Auto-BI Copilot backend (FastAPI, DuckDB, SQLAlchemy)
+Requires-Python: >=3.11
+Requires-Dist: fastapi
+Requires-Dist: uvicorn[standard]
+Requires-Dist: pydantic>=2
+Requires-Dist: pydantic-settings
+Requires-Dist: sqlalchemy>=2
+Requires-Dist: duckdb
+Requires-Dist: openai
+Requires-Dist: python-multipart
+Requires-Dist: pandas
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: pytest-asyncio; extra == "dev"
+Requires-Dist: httpx; extra == "dev"
+Requires-Dist: ruff; extra == "dev"
+Requires-Dist: pyright; extra == "dev"

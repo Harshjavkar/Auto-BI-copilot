@@ -1,0 +1,69 @@
+[project]
+name = "auto-bi-copilot"
+version = "0.1.0"
+description = "Auto-BI Copilot backend (FastAPI, DuckDB, SQLAlchemy)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic>=2",
+    "pydantic-settings",
+    "sqlalchemy>=2",
+    "duckdb",
+    "openai",
+    "python-multipart",
+    "pandas",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+    "ruff",
+    "pyright",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["backend"]
+extend-exclude = [
+  "apply_fix.py",
+  "apply_phone_fix.py",
+  "clean_test.py",
+  "debug_*.py",
+  "fix_phone*.py",
+  "routes_debug.py",
+  "__debug_preview.py",
+  "phase2a_fixes_tracking.md",
+  "data_*",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = [
+    "E501",
+    "B008",  # FastAPI uses function calls (Depends/File) in parameter defaults.
+]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "live: tests that call the real NVIDIA API (skipped by default)",
+]
+filterwarnings = [
+    'ignore:Field name "schema" in "DatasetDetail" shadows an attribute in parent "BaseModel":UserWarning',
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
