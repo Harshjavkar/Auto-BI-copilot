@@ -13,8 +13,8 @@ from .dataset import (  # noqa: F401
 )
 from .profile import (  # noqa: F401
     ColumnProfile,
-    DatetimeStats,
     DatasetProfile,
+    DatetimeStats,
     DuplicateInfo,
     NumericStats,
     PiiHint,

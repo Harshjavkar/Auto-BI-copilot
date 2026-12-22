@@ -32,6 +32,17 @@ build-backend = "setuptools.build_meta"
 line-length = 100
 target-version = "py311"
 src = ["backend"]
+extend-exclude = [
+  "apply_fix.py",
+  "apply_phone_fix.py",
+  "clean_test.py",
+  "debug_*.py",
+  "fix_phone*.py",
+  "routes_debug.py",
+  "__debug_preview.py",
+  "phase2a_fixes_tracking.md",
+  "data_*",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]
@@ -53,3 +64,6 @@ markers = [
 filterwarnings = [
     'ignore:Field name "schema" in "DatasetDetail" shadows an attribute in parent "BaseModel":UserWarning',
 ]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

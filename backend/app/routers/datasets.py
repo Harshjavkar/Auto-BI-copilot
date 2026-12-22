@@ -7,7 +7,7 @@ import shutil
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from ..core.config import Settings, get_settings
@@ -25,10 +25,10 @@ from ..schemas import (  # noqa: E402
 )
 from ..services import dataset as dataset_service
 from ..services.profiler import (
-    Profiler,
-    preview_table,
     _PREVIEW_LIMIT_CAP,
     _PREVIEW_OFFSET_CAP,
+    Profiler,
+    preview_table,
 )
 from ..services.storage import StoredFile, store_upload
 
@@ -51,8 +51,8 @@ def _validate_dataset_id(dataset_id: str) -> None:
     """Raise 422 for malformed (non-UUID) dataset ids."""
     try:
         uuid.UUID(dataset_id)
-    except (ValueError, AttributeError):
-        raise ValidationError(f"Invalid dataset id '{dataset_id}'.")
+    except (ValueError, AttributeError) as exc:
+        raise ValidationError(f"Invalid dataset id '{dataset_id}'.") from exc
 
 
 def _get_dataset_or_404(dataset_id: str, db: Session):
@@ -183,7 +183,9 @@ def get_dataset(
     try:
         from ..services.profiler import profile_summary_for_dataset
 
-        profile_summary = profile_summary_for_dataset(dataset_id, settings)
+        summary = profile_summary_for_dataset(dataset_id, settings)
+        if isinstance(summary, dict):
+            profile_summary = ProfileSummary.model_validate(summary)
     except Exception:
         # Profiling infra must never break the dataset detail endpoint.
         profile_summary = None

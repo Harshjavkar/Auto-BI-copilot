@@ -10,7 +10,6 @@ concatenated into executable SQL.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -27,8 +26,8 @@ from ..core.config import get_settings
 from ..core.errors import AppError, ValidationError
 from ..schemas.profile import (
     ColumnProfile,
-    DatetimeStats,
     DatasetProfile,
+    DatetimeStats,
     DuplicateInfo,
     NumericStats,
     PiiHint,
@@ -53,7 +52,7 @@ PROFILE_VERSION = 2  # bump when profiling logic/config changes in a breaking wa
 _IDENTIFIER_NAME_RE = re.compile(
     r"(^|[^a-z0-9])(id|uuid|key|code|no|number|pk|ref)([^a-z0-9]|$)", re.IGNORECASE
 )
-_IDENTIFIER_MIN_UNIQUE_PCT = 0.90
+_IDENTIFIER_MIN_UNIQUE_PCT = 0.95
 _NONNEGATIVE_NAME_RE = re.compile(
     r"(quantity|qty|amount|price|cost|age|count|score|rating|duration|weight|length)", re.IGNORECASE
 )
@@ -62,9 +61,7 @@ _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 # plain 10-digit identifiers, ZIPs, quantities, etc. Plain local 10-digit
 # numbers are only accepted when the column name suggests a phone field
 # (handled in _pii_hint via name hint + relaxed threshold).
-_PHONE_RE = re.compile(
-    r"^(?=(?:.*\d){7,15}$)(?=.*[- .()])[\+()]*[\d][\d\s().-]{5,20}\d$"
-)
+_PHONE_RE = re.compile(r"^(?=(?:.*\d){7,15}$)(?=.*[- .()])[\+()]*[\d][\d\s().-]{5,20}\d$")
 _CARD_RE = re.compile(r"^\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}$")
 _NATIONAL_ID_RE = re.compile(r"^\d{3}[\s\-]?\d{2}[\s\-]?\d{4}$|^\d{9,15}$")
 _NAME_RE = re.compile(r"^[A-Za-z]+ [A-Za-z'.]+(?: [A-Za-z]+)?$")
@@ -144,7 +141,7 @@ class _TableSource:
     """
 
     kind: str
-    conn: object  # duckdb.DuckDBPyConnection or sqlite3.Connection
+    conn: duckdb.DuckDBPyConnection | sqlite3.Connection
 
     def execute(self, sql: str):
         return self.conn.execute(sql)
@@ -205,8 +202,8 @@ class Profiler:
     # ------------------------------------------------------------------ #
     def _compute(self) -> DatasetProfile:
         settings = self.settings
-        from ..models import dataset as dataset_model
         from ..core.db import get_session_factory
+        from ..models import dataset as dataset_model
 
         _db = get_session_factory()()
         try:
@@ -214,17 +211,16 @@ class Profiler:
         finally:
             _db.close()
         display_name = _row.display_name if _row else self.dataset_id
-        storage_dir = os.path.join(settings.DATA_DIR, "datasets", self.dataset_id)
-        source_name = "source.csv"  # resolved below from registry kind
         kind, source_path = self._source_path()
 
         # Inspect schema (reuses Phase 1 inspection; read-only).
         # Use the display name (original filename) so table names match the
         # schema returned by GET /datasets/{id} and the preview endpoint.
         if kind == "csv":
+            table_name = dataset_service.table_name_from_display(display_name)
             inspected = dataset_service.inspect_csv(source_path, display_name)
             conn = duckdb.connect(database=":memory:")
-            source = self._open_csv(conn, source_path, inspected["tables"][0]["name"])
+            source = self._open_csv(conn, source_path, table_name)
         else:
             inspected = dataset_service.inspect_sqlite(source_path)
             source = self._open_sqlite(source_path)
@@ -245,7 +241,9 @@ class Profiler:
                         self._profile_table(source, kind, table, qtable, row_count, columns)
                     )
             except _TimeoutError:
-                self.warnings.append("Profile deadline exceeded; returning partial results (timeout).")
+                self.warnings.append(
+                    "Profile deadline exceeded; returning partial results (timeout)."
+                )
 
             quality_score = self._quality_score(table_profiles)
             return DatasetProfile(
@@ -424,9 +422,10 @@ class Profiler:
         )
 
         # NUMERIC_AS_TEXT: numeric values stored in a text physical column.
-        physical_is_text = any(
-            k in physical_type.upper() for k in ("VARCHAR", "CHAR", "TEXT", "STRING")
-        ) or physical_type == "UNKNOWN"
+        physical_is_text = (
+            any(k in physical_type.upper() for k in ("VARCHAR", "CHAR", "TEXT", "STRING"))
+            or physical_type == "UNKNOWN"
+        )
         if semantic_type in (SemanticType.INTEGER, SemanticType.FLOAT) and physical_is_text:
             issues.append(
                 QualityIssue(
@@ -461,7 +460,17 @@ class Profiler:
         # column name) so this does not create name-only false positives.
         pii_hint = PiiHint.NONE
         pii_ratio = 0.0
-        if semantic_type in (SemanticType.TEXT, SemanticType.CATEGORICAL, SemanticType.INTEGER, SemanticType.FLOAT, SemanticType.IDENTIFIER) and sample_non_null:
+        if (
+            semantic_type
+            in (
+                SemanticType.TEXT,
+                SemanticType.CATEGORICAL,
+                SemanticType.INTEGER,
+                SemanticType.FLOAT,
+                SemanticType.IDENTIFIER,
+            )
+            and sample_non_null
+        ):
             pii_hint, pii_ratio = self._pii_hint(sample_non_null, name)
 
         # Top values (masked when PII).
@@ -469,7 +478,9 @@ class Profiler:
 
         # Column-level quality issues (from sample).
         issues.extend(self._text_issues(name, sample_non_null, physical_type, semantic_type))
-        issues.extend(self._cardinality_issues(name, semantic_type, distinct, distinct_pct, row_count))
+        issues.extend(
+            self._cardinality_issues(name, semantic_type, distinct, distinct_pct, row_count)
+        )
         if format_hint:
             issues.append(
                 QualityIssue(
@@ -531,8 +542,8 @@ class Profiler:
     # Connections
     # ------------------------------------------------------------------ #
     def _source_path(self) -> tuple[str, str]:
-        from ..models import dataset as dataset_model
         from ..core.db import get_session_factory
+        from ..models import dataset as dataset_model
 
         db = get_session_factory()()
         try:
@@ -549,13 +560,13 @@ class Profiler:
         spath = path.replace("\\", "/")
         qtable = quote_ident(table_name)
         conn.execute(
-            f"CREATE TABLE {qtable} AS "
-            f"SELECT * FROM read_csv_auto('{spath}', header=true)"
+            f"CREATE TABLE {qtable} AS SELECT * FROM read_csv_auto('{spath}', header=true)"
         )
         return _TableSource(kind="csv", conn=conn)
 
     def _open_sqlite(self, path: str) -> _TableSource:
-        uri = f"file:{os.path.abspath(path).replace('\\', '/')}?mode=ro"
+        abs_path = os.path.abspath(path).replace("\\", "/")
+        uri = f"file:{abs_path}?mode=ro"
         conn = sqlite3.connect(uri, uri=True)
         return _TableSource(kind="sqlite", conn=conn)
 
@@ -597,8 +608,12 @@ class Profiler:
         row_count: int,
     ) -> tuple[SemanticType, Optional[str]]:
         pt = physical_type.upper()
-        is_numeric_physical = any(k in pt for k in ("INT", "DECIMAL", "NUMERIC", "DOUBLE", "REAL", "FLOAT"))
-        is_text_physical = any(k in pt for k in ("VARCHAR", "CHAR", "TEXT", "STRING")) or pt == "UNKNOWN"
+        is_numeric_physical = any(
+            k in pt for k in ("INT", "DECIMAL", "NUMERIC", "DOUBLE", "REAL", "FLOAT")
+        )
+        is_text_physical = (
+            any(k in pt for k in ("VARCHAR", "CHAR", "TEXT", "STRING")) or pt == "UNKNOWN"
+        )
         is_date_physical = any(k in pt for k in ("DATE", "TIME", "TIMESTAMP"))
 
         if row_count == 0 or distinct == 0:
@@ -739,9 +754,7 @@ class Profiler:
                 )
             )
 
-    def _future_date_check(
-        self, name: str, sample: list, issues: list
-    ) -> None:
+    def _future_date_check(self, name: str, sample: list, issues: list) -> None:
         now = datetime.now(UTC)
         count = 0
         for v in sample[:200]:
@@ -808,7 +821,9 @@ class Profiler:
         # precedence over generic national-id matches for 9-15 digit numbers.
         if name_hint == PiiHint.PHONE:
             plain_phone = re.compile(r"^\d{10}$")
-            plain_ratio = sum(1 for v in candidates if plain_phone.match(str(v).strip())) / len(candidates)
+            plain_ratio = sum(1 for v in candidates if plain_phone.match(str(v).strip())) / len(
+                candidates
+            )
             if plain_ratio >= _PII_RATIO:
                 return PiiHint.PHONE, plain_ratio
 
@@ -867,9 +882,10 @@ class Profiler:
         if not sample or semantic_type not in (SemanticType.TEXT, SemanticType.CATEGORICAL):
             return issues
 
-        is_text_physical = any(
-            k in physical_type.upper() for k in ("VARCHAR", "CHAR", "TEXT", "STRING")
-        ) or physical_type == "UNKNOWN"
+        is_text_physical = (
+            any(k in physical_type.upper() for k in ("VARCHAR", "CHAR", "TEXT", "STRING"))
+            or physical_type == "UNKNOWN"
+        )
 
         # Whitespace padding.
         padded = sum(1 for v in sample if str(v) != str(v).strip())
@@ -979,10 +995,10 @@ class Profiler:
 
         col_exprs = ", ".join(quote_ident(c["name"]) for c in columns) or "*"
 
+        sample_rows = min(row_count, int(self.settings.PROFILE_SAMPLE_ROWS))
         if row_count > self.settings.PROFILE_SAMPLE_ROWS:
             sampled = True
             self.sampled = True
-            sample_rows = self.settings.PROFILE_SAMPLE_ROWS
             sql = (
                 f"SELECT {col_exprs}, count(*) AS c FROM ("
                 f"SELECT {col_exprs} FROM {qtable} LIMIT {sample_rows}"
@@ -990,6 +1006,7 @@ class Profiler:
                 f"ORDER BY c DESC LIMIT {_DUPLICATE_SAMPLE}"
             )
         else:
+            sample_rows = row_count
             sql = (
                 f"SELECT {col_exprs}, count(*) AS c FROM {qtable} "
                 f"GROUP BY {col_exprs} HAVING count(*) > 1 "
@@ -1059,9 +1076,7 @@ class Profiler:
     # Caching
     # ------------------------------------------------------------------ #
     def _profile_path(self) -> str:
-        return os.path.join(
-            self.settings.DATA_DIR, "datasets", self.dataset_id, "profile.json"
-        )
+        return os.path.join(self.settings.DATA_DIR, "datasets", self.dataset_id, "profile.json")
 
     def _source_signature(self) -> tuple[float, int]:
         kind, path = self._source_path()
@@ -1069,8 +1084,8 @@ class Profiler:
         return st.st_mtime, st.st_size
 
     def _is_stale(self, cached: DatasetProfile) -> bool:
-        from ..models import dataset as dataset_model
         from ..core.db import get_session_factory
+        from ..models import dataset as dataset_model
 
         db = get_session_factory()()
         try:
@@ -1144,8 +1159,8 @@ class Profiler:
         self._write_meta(profile.profile_version, profile.generated_at, mtime, size)
 
     def _write_meta(self, version: int, generated_at: datetime, mtime: float, size: int) -> None:
-        from ..models import dataset as dataset_model
         from ..core.db import get_session_factory
+        from ..models import dataset as dataset_model
 
         db = get_session_factory()()
         try:
@@ -1213,7 +1228,7 @@ def _sample_std(values: list[float]) -> Optional[float]:
         return None
     mean = sum(values) / n
     var = sum((x - mean) ** 2 for x in values) / (n - 1)
-    return var ** 0.5
+    return var**0.5
 
 
 def _percentile(sorted_values: list[float], p: float) -> Optional[float]:
@@ -1275,8 +1290,8 @@ def preview_table(
     settings = settings or get_settings()
     # Resolve the display name (original filename) so table names match the
     # schema returned by GET /datasets/{id} (which inspects with display_name).
-    from ..models import dataset as dataset_model
     from ..core.db import get_session_factory
+    from ..models import dataset as dataset_model
 
     _db = get_session_factory()()
     try:
@@ -1288,9 +1303,10 @@ def preview_table(
     profiler = Profiler(dataset_id, settings)
     kind, path = profiler._source_path()
     if kind == "csv":
+        table_name = dataset_service.table_name_from_display(display_name)
         inspected = dataset_service.inspect_csv(path, display_name)
         conn = duckdb.connect(database=":memory:")
-        source = profiler._open_csv(conn, path, inspected["tables"][0]["name"])
+        source = profiler._open_csv(conn, path, table_name)
     else:
         inspected = dataset_service.inspect_sqlite(path)
         source = profiler._open_sqlite(path)
@@ -1347,7 +1363,9 @@ def _looks_like_float(v) -> bool:
     return bool(_FLOAT_RE.match(str(v).strip()))
 
 
-def build_schema_context(profile: DatasetProfile, *, max_sample_rows: int = 3, include_samples: bool = True) -> str:
+def build_schema_context(
+    profile: DatasetProfile, *, max_sample_rows: int = 3, include_samples: bool = True
+) -> str:
     """Render a compact, deterministic text block describing a profile.
 
     Intended for later LLM prompts (Phase 3). Honors PII hints (never includes
@@ -1360,11 +1378,13 @@ def build_schema_context(profile: DatasetProfile, *, max_sample_rows: int = 3, i
     if profile.warnings:
         lines.append("warnings=" + "; ".join(profile.warnings))
     for table in profile.tables:
-        lines.append(f"\nTABLE {_wrap_data(table.name)} rows={table.row_count} "
-                     f"columns={table.column_count}")
+        lines.append(
+            f"\nTABLE {_wrap_data(table.name)} rows={table.row_count} columns={table.column_count}"
+        )
         if table.duplicate_rows.count:
-            lines.append(f"  duplicate_rows={table.duplicate_rows.count} "
-                         f"({table.duplicate_rows.percent}%)")
+            lines.append(
+                f"  duplicate_rows={table.duplicate_rows.count} ({table.duplicate_rows.percent}%)"
+            )
         for issue in table.issues:
             lines.append(f"  TABLE_ISSUE [{issue.code.value}] {issue.message}")
         for col in table.columns:
@@ -1376,22 +1396,26 @@ def build_schema_context(profile: DatasetProfile, *, max_sample_rows: int = 3, i
             )
             if col.numeric_stats:
                 ns = col.numeric_stats
-                lines.append(f"    numeric min={ns.min} max={ns.max} mean={ns.mean} "
-                             f"median={ns.median} p25={ns.p25} p75={ns.p75} std={ns.std}")
+                lines.append(
+                    f"    numeric min={ns.min} max={ns.max} mean={ns.mean} "
+                    f"median={ns.median} p25={ns.p25} p75={ns.p75} std={ns.std}"
+                )
             if col.datetime_stats:
                 ds = col.datetime_stats
                 lines.append(f"    datetime min={ds.min} max={ds.max} span_days={ds.span_days}")
             if col.text_stats:
                 ts = col.text_stats
-                lines.append(f"    text min_len={ts.min_len} max_len={ts.max_len} avg_len={ts.avg_len}")
+                lines.append(
+                    f"    text min_len={ts.min_len} max_len={ts.max_len} avg_len={ts.avg_len}"
+                )
             for issue in col.issues:
                 lines.append(f"    COLUMN_ISSUE [{issue.code.value}] {issue.message}")
             if include_samples and col.top_values and col.pii_hint == PiiHint.NONE:
                 vals = ", ".join(
-                    f"{_wrap_data(_truncate(tv.value, 50))}={tv.count}" for tv in col.top_values[:max_sample_rows]
+                    f"{_wrap_data(_truncate(tv.value, 50))}={tv.count}"
+                    for tv in col.top_values[:max_sample_rows]
                 )
                 lines.append(f"    top_values={vals}")
             elif col.pii_hint != PiiHint.NONE:
                 lines.append(f"    top_values=[PII:{col.pii_hint.value} masked]")
     return "\n".join(lines)
-

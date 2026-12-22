@@ -57,7 +57,7 @@ def _original_header(text: str) -> list[str]:
 
 def inspect_csv(path: str, display_name: str) -> dict:
     """Return ``{"tables": [...]}`` for a CSV file."""
-    table_name = _table_name_from_display(display_name)
+    table_name = table_name_from_display(display_name)
     import tempfile
 
     # Normalize encoding to UTF-8 for DuckDB inspection (handles BOM / latin-1).
@@ -124,9 +124,20 @@ def _decode_text(raw: bytes) -> str:
         return raw.decode("latin-1")
 
 
-def _table_name_from_display(display_name: str) -> str:
+def table_name_from_display(display_name: str) -> str:
+    """Single source of truth for display-name -> SQL table identifier.
+
+    Used by CSV inspection, profiling, and preview so all endpoints agree.
+    """
     stem = display_name.rsplit(".", 1)[0] if "." in display_name else display_name
-    return sanitize_sql_identifier(stem) or "dataset"
+    name = sanitize_sql_identifier(stem) or "dataset"
+    # Hard cap for safety/readability (SQLite/DuckDB handle long names, but keep bounded).
+    return name[:128]
+
+
+def _table_name_from_display(display_name: str) -> str:
+    # Back-compat alias; prefer table_name_from_display.
+    return table_name_from_display(display_name)
 
 
 def _apply_column_names(columns, raw_header):

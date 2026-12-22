@@ -1,5 +1,0 @@
-Route: /openapi.json methods={'HEAD', 'GET'}
-Route: /docs methods={'HEAD', 'GET'}
-Route: /docs/oauth2-redirect methods={'HEAD', 'GET'}
-Route: /redoc methods={'HEAD', 'GET'}
-Route: /health methods={'GET'}

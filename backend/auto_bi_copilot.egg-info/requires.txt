@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+pydantic>=2
+pydantic-settings
+sqlalchemy>=2
+duckdb
+openai
+python-multipart
+pandas
+
+[dev]
+pytest
+pytest-asyncio
+httpx
+ruff
+pyright
