@@ -104,7 +104,7 @@ def test_clean_dataset_high_score(client):
     c, _, _ = client
     header = ["id", "quantity", "price", "category", "region"]
     rows = [
-        [i, (i % 10) + 1, round(10.0 + i, 2), "Books", "North"]
+        [i, (i % 10) + 1, round(10.0 + i, 2), ["Books", "Toys", "Food", "Tools"][i % 4], ["North", "South"][i % 2]]
         for i in range(1, 101)
     ]
     dataset_id = _upload_csv(c, header, rows)
@@ -113,9 +113,18 @@ def test_clean_dataset_high_score(client):
     codes = {i["code"] for t in profile["tables"] for i in t["issues"]}
     assert "CRITICAL" not in {i["severity"] for t in profile["tables"] for i in t["issues"]}, codes
     assert "ALL_NULL" not in codes
-    # CONSTANT_COLUMN is now fired for columns with a single distinct value
-    # and at least 2 rows. The "category" column here is "Books" constantly.
-    assert "CONSTANT_COLUMN" in codes
+    assert "CONSTANT_COLUMN" not in codes
+
+
+def test_constant_column_detected(client):
+    c, _, _ = client
+    header = ["id", "status"]
+    rows = [[i, "active"] for i in range(1, 11)]
+    dataset_id = _upload_csv(c, header, rows)
+    profile = _profile(c, dataset_id)
+    imap = _issue_map(profile)
+    assert ("status", "CONSTANT_COLUMN") in imap, imap.keys()
+
 
 
 # ---------------------------------------------------------------------------
@@ -712,3 +721,127 @@ def test_build_schema_context_pii_excludes_samples():
     out = build_schema_context(profile, include_samples=True)
     assert "secret@x.com" not in out
     assert "PII:email" in out or "pii" in out.lower()
+
+
+# ---------------------------------------------------------------------------
+# PII leak audit (A1): no raw PII in profile, API response, schema context, logs
+# ---------------------------------------------------------------------------
+
+
+def test_pii_no_raw_values_leak_everywhere(client, caplog):
+    import json as _json, logging as _logging
+    from app.services.profiler import build_schema_context
+    from app.schemas.profile import DatasetProfile
+
+    c, settings, _ = client
+    # Distinctive planted secrets
+    email_secret = "zz.leak.test@example.com"
+    phone_secret = "+91 98765 43210"
+    card_secret = "4111 1111 1111 1111"
+    header = ["customer_email", "contact_phone", "payment_card", "note"]
+    rows = [
+        [email_secret, phone_secret, card_secret, "ok"],
+        ["other.zz@example.com", "(022) 2345-6789", "5500 0000 0000 0004", "fine"],
+        ["third.zz@example.com", "+1 (415) 555-0132", "4000 0000 0000 0002", "yes"],
+        # duplicate row to force duplicate_sample path
+        [email_secret, phone_secret, card_secret, "ok"],
+    ]
+    caplog.set_level(_logging.DEBUG)
+    dataset_id = _upload_csv(c, header, rows, filename="pii_leak.csv")
+
+    # Profile via API
+    r = c.get(f"/api/datasets/{dataset_id}/profile")
+    assert r.status_code == 200
+    profile = r.json()
+
+    # Schema context
+    ctx = build_schema_context(DatasetProfile.model_validate(profile), include_samples=True)
+
+    # profile.json on disk
+    profile_path = os.path.join(settings.DATA_DIR, "datasets", dataset_id, "profile.json")
+    on_disk = open(profile_path, "r", encoding="utf-8").read()
+
+    # Dataset detail API response
+    detail = c.get(f"/api/datasets/{dataset_id}").json()
+
+    # Preview API response (read-only)
+    table_name = profile["tables"][0]["name"]
+    preview = c.get(f"/api/datasets/{dataset_id}/preview?table={table_name}&limit=10").json()
+
+    # Captured logs
+    log_text = "\n".join(rec.getMessage() for rec in caplog.records)
+
+    blobs = {
+        "profile_json": _json.dumps(profile),
+        "profile_on_disk": on_disk,
+        "schema_context": ctx,
+        "detail_json": _json.dumps(detail),
+        "preview_json": _json.dumps(preview),
+        "logs": log_text,
+    }
+    secrets = [email_secret, phone_secret, card_secret, "other.zz@example.com", "(022) 2345-6789", "5500 0000 0000 0004"]
+    for name, blob in blobs.items():
+        for secret in secrets:
+            assert secret not in blob, f"{secret!r} leaked in {name}"
+
+    # Also ensure top_values for PII columns are masked
+    colmap = {col["name"]: col for t in profile["tables"] for col in t["columns"]}
+    for colname in ["customer_email", "contact_phone", "payment_card"]:
+        col = colmap[colname]
+        assert col["pii_hint"] != "none", (colname, col["pii_hint"])
+        for tv in col.get("top_values", []):
+            assert "[pii:" in tv["value"], (colname, tv)
+
+
+# ---------------------------------------------------------------------------
+# Phone detection (A2)
+# ---------------------------------------------------------------------------
+
+
+import pytest as _pytest
+
+_PHONE_POSITIVE = [
+    ("+91 98765 43210", "contact_phone"),
+    ("(022) 2345-6789", "contact_phone"),
+    ("98765-43210", "contact_phone"),
+    ("+1 (415) 555-0132", "contact_phone"),
+    # plain 10-digit only when column name suggests phone
+    ("9876543210", "mobile_number"),
+    ("9876543210", "phone"),
+    ("9876543210", "contact"),
+]
+
+_PHONE_NEGATIVE = [
+    # order IDs / plain numbers in unrelated columns
+    ("1234567890", "order_id"),
+    ("1234567890", "quantity"),
+    ("1234567890", "price"),
+    ("1234567890", "zip_code"),
+    ("12345", "postal_code"),
+    ("20240101", "date_code"),
+    ("100", "amount"),
+    ("9999999999", "invoice_id"),
+]
+
+
+@_pytest.mark.parametrize("value,colname", _PHONE_POSITIVE)
+def test_phone_detection_positive(client, value, colname):
+    c, _, _ = client
+    # Build a column where most values look like the phone candidate.
+    # Include at least 2 distinct values so semantic type isn't CONSTANT.
+    alt = value[:-1] + ("0" if value[-1] != "0" else "1")
+    rows = [[value], [alt], [value], [alt], [value]]
+    dataset_id = _upload_csv(c, [colname], rows, filename="phones.csv")
+    profile = _profile(c, dataset_id)
+    col = profile["tables"][0]["columns"][0]
+    assert col["pii_hint"] == "phone", (value, colname, col["pii_hint"], col["top_values"])
+
+
+@_pytest.mark.parametrize("value,colname", _PHONE_NEGATIVE)
+def test_phone_detection_negative(client, value, colname):
+    c, _, _ = client
+    rows = [[value], [value], [value], [value], [value]]
+    dataset_id = _upload_csv(c, [colname], rows, filename="nonphones.csv")
+    profile = _profile(c, dataset_id)
+    col = profile["tables"][0]["columns"][0]
+    assert col["pii_hint"] != "phone", (value, colname, col["pii_hint"], col["top_values"])

@@ -58,10 +58,12 @@ _NONNEGATIVE_NAME_RE = re.compile(
     r"(quantity|qty|amount|price|cost|age|count|score|rating|duration|weight|length)", re.IGNORECASE
 )
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+# Phone detection: require separators / country code / parens to avoid matching
+# plain 10-digit identifiers, ZIPs, quantities, etc. Plain local 10-digit
+# numbers are only accepted when the column name suggests a phone field
+# (handled in _pii_hint via name hint + relaxed threshold).
 _PHONE_RE = re.compile(
-    r"^(?:\+?[1-9]\d{0,2}[- .]?)?\(?\d{3}\)?[- .]?\d{3}[- .]?\d{4}$"
-    r"|"
-    r"^\d{3}-\d{3}-\d{4}$"
+    r"^(?=(?:.*\d){7,15}$)(?=.*[- .()])[\+()]*[\d][\d\s().-]{5,20}\d$"
 )
 _CARD_RE = re.compile(r"^\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}$")
 _NATIONAL_ID_RE = re.compile(r"^\d{3}[\s\-]?\d{2}[\s\-]?\d{4}$|^\d{9,15}$")
@@ -94,15 +96,15 @@ _PII_SAMPLE = 1000
 _PII_RATIO = 0.6  # fraction of sample that must match a pattern
 
 # Top values / duplicates caps
-_TOP_VALUES = 10
-_TOP_VALUE_LEN = 100
-_DUPLICATE_SAMPLE = 5
+_TOP_VALUES = 3
+_TOP_VALUE_LEN = 50
+_DUPLICATE_SAMPLE = 3
 _TYPE_SAMPLE = 5000  # values fetched for type inference / format sniffing
 _STATS_SAMPLE = 10000  # bounded sample used for sample-based numeric stats
 
 _PREVIEW_LIMIT_CAP = 200
 _PREVIEW_OFFSET_CAP = 10_000
-_VALUE_PREVIEW_LEN = 200
+_VALUE_PREVIEW_LEN = 50
 
 # Per-dataset locks shared across Profiler instances (concurrent requests for
 # the same dataset must not corrupt profile.json or compute twice).
@@ -306,6 +308,27 @@ class Profiler:
             col_profiles.append(col_profile)
             table_issues.extend(col_profile.issues)
 
+        # Mask duplicate-sample values for columns detected as PII.
+        pii_cols = {c.name for c in col_profiles if c.pii_hint != PiiHint.NONE}
+        if pii_cols and duplicate_sample:
+            masked_sample: list[dict] = []
+            for row in duplicate_sample:
+                masked: dict = {}
+                for k, v in row.items():
+                    if k in pii_cols:
+                        hint = next((c.pii_hint for c in col_profiles if c.name == k), PiiHint.NONE)
+                        masked[k] = f"[pii:{hint.value}]"
+                    else:
+                        masked[k] = _truncate(v) if v is not None else None
+                masked_sample.append(masked)
+            duplicate_sample = masked_sample
+        else:
+            # Still enforce truncation on all values.
+            duplicate_sample = [
+                {k: (_truncate(v) if v is not None else None) for k, v in row.items()}
+                for row in duplicate_sample
+            ]
+
         return TableProfile(
             name=table,
             row_count=row_count,
@@ -431,10 +454,14 @@ class Profiler:
         elif semantic_type == SemanticType.TEXT:
             text_stats = self._text_stats(sample_non_null)
 
-        # PII hint (text-like columns only; never logs or returns raw values).
+        # PII hint. Never logs or returns raw values.
+        # Text/categorical columns always checked. Numeric columns are checked too
+        # because phone/card IDs may be stored as numbers; _pii_hint requires a
+        # strong value-pattern match (and for plain 10-digit phones, a phone-like
+        # column name) so this does not create name-only false positives.
         pii_hint = PiiHint.NONE
         pii_ratio = 0.0
-        if semantic_type in (SemanticType.TEXT, SemanticType.CATEGORICAL) and sample_non_null:
+        if semantic_type in (SemanticType.TEXT, SemanticType.CATEGORICAL, SemanticType.INTEGER, SemanticType.FLOAT, SemanticType.IDENTIFIER) and sample_non_null:
             pii_hint, pii_ratio = self._pii_hint(sample_non_null, name)
 
         # Top values (masked when PII).
@@ -747,11 +774,11 @@ class Profiler:
         if not candidates:
             return PiiHint.NONE, 0.0
         name_l = name.lower()
-        # Weak name signal.
+        # Weak name signal (never sufficient alone to mark PII).
         name_hint: Optional[PiiHint] = None
         if any(k in name_l for k in ("email", "e_mail")):
             name_hint = PiiHint.EMAIL
-        elif any(k in name_l for k in ("phone", "tel", "mobile")):
+        elif any(k in name_l for k in ("phone", "tel", "mobile", "contact")):
             name_hint = PiiHint.PHONE
         elif any(k in name_l for k in ("card", "cc", "pan")):
             name_hint = PiiHint.CARD_LIKE
@@ -774,10 +801,21 @@ class Profiler:
             if ratio > best_ratio:
                 best_ratio = ratio
                 best_hint = hint
-        # Require a threshold; name hint only lowers the value-match threshold
-        # if the regex also matches a meaningful fraction of values.
+        # Phone special case: plain local 10-digit numbers (no separators) are
+        # common in IDs/quantities, so the strict phone regex does NOT match
+        # them. Only when the column name suggests a phone field AND a plain
+        # 10-digit pattern dominates do we treat it as phone PII. This takes
+        # precedence over generic national-id matches for 9-15 digit numbers.
+        if name_hint == PiiHint.PHONE:
+            plain_phone = re.compile(r"^\d{10}$")
+            plain_ratio = sum(1 for v in candidates if plain_phone.match(str(v).strip())) / len(candidates)
+            if plain_ratio >= _PII_RATIO:
+                return PiiHint.PHONE, plain_ratio
+
+        # Normal threshold: pattern must match a strong majority.
         if best_ratio >= _PII_RATIO:
             return best_hint, best_ratio
+
         # Name hint may lower the effective threshold, but column-name match
         # alone must never produce PII_DETECTED. Only return name_hint if the
         # regex-based ratio is already above the minimum floor.
@@ -944,14 +982,7 @@ class Profiler:
         if row_count > self.settings.PROFILE_SAMPLE_ROWS:
             sampled = True
             self.sampled = True
-            # Deterministic sample of rows (storage order) for duplicate detection.
             sample_rows = self.settings.PROFILE_SAMPLE_ROWS
-            dup_sql = (
-                f"SELECT {col_exprs}, count(*) AS c FROM {qtable} "
-                f"GROUP BY {col_exprs} HAVING count(*) > 1 "
-                f"ORDER BY c DESC LIMIT {_DUPLICATE_SAMPLE}"
-            )
-            # To keep it bounded, run against a sampled subquery.
             sql = (
                 f"SELECT {col_exprs}, count(*) AS c FROM ("
                 f"SELECT {col_exprs} FROM {qtable} LIMIT {sample_rows}"
@@ -986,12 +1017,13 @@ class Profiler:
         dup_count = max(0, dup_count)
         percent = dup_count / denom * 100.0
 
+        # Collect a small sample of duplicate rows. PII masking is applied later
+        # by the caller once column PII hints are known.
         sample_out: list[dict] = []
         for r in rows[:_DUPLICATE_SAMPLE]:
             entry: dict = {}
             for i, c in enumerate(columns):
-                val = r[i]
-                entry[c["name"]] = _truncate(val)
+                entry[c["name"]] = _truncate(r[i])
             sample_out.append(entry)
 
         return DuplicateInfo(count=dup_count, percent=round(percent, 2)), sample_out, sampled
@@ -1200,10 +1232,10 @@ def _percentile(sorted_values: list[float], p: float) -> Optional[float]:
     return d0 + d1
 
 
-def _truncate(v) -> str:
+def _truncate(v, limit: int = _TOP_VALUE_LEN) -> str:
     text = "" if v is None else str(v)
-    if len(text) > _TOP_VALUE_LEN:
-        text = text[: _TOP_VALUE_LEN - 1] + "\u2026"
+    if len(text) > limit:
+        text = text[: max(1, limit - 1)] + "\u2026"
     return text
 
 
@@ -1227,10 +1259,7 @@ def _wrap_data(text: str) -> str:
 def _preview_cell(v) -> Optional[str]:
     if v is None:
         return None
-    text = str(v)
-    if len(text) > _VALUE_PREVIEW_LEN:
-        text = text[: _VALUE_PREVIEW_LEN - 1] + "\u2026"
-    return text
+    return _truncate(v, _VALUE_PREVIEW_LEN)
 
 
 def preview_table(
@@ -1241,6 +1270,7 @@ def preview_table(
     The table name is validated against the dataset's known tables (allowlist).
     Values are truncated to _VALUE_PREVIEW_LEN chars. The source is never
     modified (DuckDB in-memory for CSV; sqlite3 read-only for .db).
+    PII columns (from cached profile, if present) are masked.
     """
     settings = settings or get_settings()
     # Resolve the display name (original filename) so table names match the
@@ -1276,10 +1306,30 @@ def preview_table(
             f"LIMIT {max(0, int(limit))} OFFSET {max(0, int(offset))}"
         )
         rows = source.execute(sql).fetchall()
-        out_rows = [[_preview_cell(v) for v in row] for row in rows]
+
+        # Mask PII columns using cached profile when available (never compute here).
+        pii_by_col: dict[str, str] = {}
+        cached = profiler._load_cached()
+        if cached is not None:
+            for t in cached.tables:
+                if t.name == table:
+                    for col in t.columns:
+                        if col.pii_hint != PiiHint.NONE:
+                            pii_by_col[col.name] = col.pii_hint.value
+
+        out_rows = []
+        col_names = [c["name"] for c in columns]
+        for row in rows:
+            out_row = []
+            for name, v in zip(col_names, row):
+                if name in pii_by_col:
+                    out_row.append(f"[pii:{pii_by_col[name]}]" if v is not None else None)
+                else:
+                    out_row.append(_preview_cell(v))
+            out_rows.append(out_row)
         return {
             "table": table,
-            "columns": [c["name"] for c in columns],
+            "columns": col_names,
             "rows": out_rows,
             "row_count": len(out_rows),
             "limit": int(limit),
@@ -1297,11 +1347,12 @@ def _looks_like_float(v) -> bool:
     return bool(_FLOAT_RE.match(str(v).strip()))
 
 
-def build_schema_context(profile: DatasetProfile, *, max_sample_rows: int = 5, include_samples: bool = True) -> str:
+def build_schema_context(profile: DatasetProfile, *, max_sample_rows: int = 3, include_samples: bool = True) -> str:
     """Render a compact, deterministic text block describing a profile.
 
     Intended for later LLM prompts (Phase 3). Honors PII hints (never includes
     sample values for PII columns) and wraps all identifiers and values as data.
+    Raw values are truncated to 50 chars and capped to 3 examples.
     """
     lines: list[str] = []
     lines.append(f"profile_version={profile.profile_version}")
@@ -1337,7 +1388,7 @@ def build_schema_context(profile: DatasetProfile, *, max_sample_rows: int = 5, i
                 lines.append(f"    COLUMN_ISSUE [{issue.code.value}] {issue.message}")
             if include_samples and col.top_values and col.pii_hint == PiiHint.NONE:
                 vals = ", ".join(
-                    f"{_wrap_data(tv.value)}={tv.count}" for tv in col.top_values[:max_sample_rows]
+                    f"{_wrap_data(_truncate(tv.value, 50))}={tv.count}" for tv in col.top_values[:max_sample_rows]
                 )
                 lines.append(f"    top_values={vals}")
             elif col.pii_hint != PiiHint.NONE:
