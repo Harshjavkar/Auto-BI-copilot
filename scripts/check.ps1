@@ -25,7 +25,8 @@ function Invoke-Check {
 Invoke-Check "ruff check" @("ruff", "check", ".")
 Invoke-Check "ruff format --check" @("ruff", "format", "--check", ".")
 Invoke-Check "pyright" @("pyright")
-Invoke-Check "pytest -m not live -q" @("pytest", "-m", "not live", "-q")
+# Each test file runs in one of four processes.
+Invoke-Check "pytest -m not live -q" @("pytest", "-m", "not live", "-q", "-n", "4", "--dist", "loadfile")
 
 Write-Host ""
 if ($failed) {
