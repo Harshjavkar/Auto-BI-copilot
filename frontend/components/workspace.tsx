@@ -12,6 +12,10 @@ export function Workspace() {
   const { data, error, reload } = useApi<Datasets>("/api/datasets");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const show = (id: string) => {
+    setSelectedId(id);
+    reload();
+  };
   const datasets = data?.datasets;
   const selected = datasets?.find((d) => d.id === selectedId) ?? datasets?.[0];
   return (
@@ -21,12 +25,7 @@ export function Workspace() {
         className="space-y-6 border-b p-4 md:w-72 md:shrink-0 md:border-r md:border-b-0"
       >
         <p className="px-1 font-semibold">Auto-BI Copilot</p>
-        <UploadPanel
-          onUploaded={(id) => {
-            setSelectedId(id);
-            reload();
-          }}
-        />
+        <UploadPanel onUploaded={show} />
         {error ? (
           <ErrorState title="Could not load datasets" message={error} onRetry={reload} />
         ) : !datasets ? (
@@ -41,7 +40,7 @@ export function Workspace() {
         )}
       </nav>
       {selected ? (
-        <DatasetView key={selected.id} dataset={selected} />
+        <DatasetView key={selected.id} dataset={selected} onCreated={show} />
       ) : (
         <main className="flex flex-1 items-center justify-center p-6">
           {datasets && (

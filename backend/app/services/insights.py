@@ -531,7 +531,7 @@ def _top_contributors(data: _Table, check: Check) -> Found:
                     "top_contributor",
                     [category, column],
                     rows=n,
-                    title=f"One {category} makes up most of {column}"
+                    title=f"Most of {column} comes from one value of {category}"
                     if share > 0.5
                     else f"One {category} stands out in {column}",
                     text=(

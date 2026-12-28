@@ -103,3 +103,18 @@ test("fits a phone screen without sideways page scrolling", async ({ page }) => 
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("cleans a copy and leaves the original alone", async ({ page }) => {
+  await page.getByLabel("Dataset file").setInputFiles(path.join(root, "data", "samples", "orders.csv"));
+  await page.getByRole("button", { name: "Look for fixes" }).click();
+  await expect(page.getByText("24 cells in notes")).toBeVisible();
+  for (const name of [/extra spaces/, /one spelling/, /duplicate rows/]) {
+    await page.getByRole("checkbox", { name }).check();
+  }
+  await expect(page.getByText("500 rows now, 495 after.")).toBeVisible();
+  await page.getByRole("button", { name: "Save cleaned copy" }).click();
+  await expect(page.getByRole("heading", { name: "orders (cleaned).csv", level: 1 })).toBeVisible();
+  await expect(page.getByText("495 rows, 8 columns")).toBeVisible();
+  await page.getByRole("button", { name: /^orders\.csv/ }).click();
+  await expect(page.getByText("500 rows, 8 columns")).toBeVisible();
+});

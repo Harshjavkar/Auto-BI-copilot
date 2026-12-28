@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AskTab } from "@/components/ask-tab";
+import { CleaningPanel } from "@/components/cleaning-panel";
 import { InsightsTab } from "@/components/insights-tab";
 import { PreviewTab } from "@/components/preview-tab";
 import { QualityPanel } from "@/components/quality-panel";
@@ -14,7 +15,14 @@ import { formatCount } from "@/lib/format";
 import type { Report } from "@/lib/report";
 import { useApi } from "@/lib/use-api";
 
-export function DatasetView({ dataset }: { dataset: Dataset }) {
+export function DatasetView({
+  dataset,
+  onCreated,
+}: {
+  dataset: Dataset;
+  /** A new dataset was made from this one. */
+  onCreated: (id: string) => void;
+}) {
   const detail = useApi<DatasetDetail>(`/api/datasets/${dataset.id}`);
   const profile = useApi<DatasetProfile>(`/api/datasets/${dataset.id}/profile`);
   const report = useApi<Report>(`/api/datasets/${dataset.id}/report`);
@@ -100,6 +108,7 @@ export function DatasetView({ dataset }: { dataset: Dataset }) {
           Data quality
         </h2>
         <QualityPanel datasetId={dataset.id} profile={profile} />
+        {dataset.kind === "csv" && <CleaningPanel datasetId={dataset.id} onCleaned={onCreated} />}
       </aside>
     </div>
   );

@@ -916,6 +916,104 @@
         }
       }
     },
+    "/api/datasets/{dataset_id}/cleaning/preview": {
+      "post": {
+        "summary": "Preview Cleaning",
+        "operationId": "preview_cleaning_api_datasets__dataset_id__cleaning_preview_post",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleaningRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleaningPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/{dataset_id}/cleaning": {
+      "post": {
+        "summary": "Clean Dataset",
+        "operationId": "clean_dataset_api_datasets__dataset_id__cleaning_post",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleaningRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetUploadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1133,6 +1231,105 @@
           "created_at"
         ],
         "title": "ChatSessionOut"
+      },
+      "CleaningColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "CleaningColumn"
+      },
+      "CleaningFix": {
+        "properties": {
+          "fix": {
+            "type": "string",
+            "enum": [
+              "trim",
+              "case",
+              "numbers",
+              "duplicates"
+            ],
+            "title": "Fix"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CleaningColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fix",
+          "count"
+        ],
+        "title": "CleaningFix"
+      },
+      "CleaningPreview": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "rows_after": {
+            "type": "integer",
+            "title": "Rows After"
+          },
+          "fixes": {
+            "items": {
+              "$ref": "#/components/schemas/CleaningFix"
+            },
+            "type": "array",
+            "title": "Fixes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "rows_after",
+          "fixes"
+        ],
+        "title": "CleaningPreview"
+      },
+      "CleaningRequest": {
+        "properties": {
+          "fixes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "trim",
+                "case",
+                "numbers",
+                "duplicates"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Fixes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fixes"
+        ],
+        "title": "CleaningRequest"
       },
       "ColumnInfo": {
         "properties": {

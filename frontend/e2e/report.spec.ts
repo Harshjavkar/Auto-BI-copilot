@@ -70,7 +70,7 @@ test("insights and an answer go into a report that exports to PDF and Markdown",
 test("the Insights and Report tabs fit a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("tab", { name: "Insights" }).click();
-  await page.getByRole("button", { name: /^Add to report: One shop/ }).click();
+  await page.getByRole("button", { name: /^Add to report: Most of sales comes/ }).click();
   await expect(page.getByText("Added. See the Report tab.")).toBeVisible();
   for (const tab of ["Insights", "Report"]) {
     await page.getByRole("tab", { name: tab }).click();

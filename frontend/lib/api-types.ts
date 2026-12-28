@@ -324,6 +324,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{dataset_id}/cleaning/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Cleaning */
+        post: operations["preview_cleaning_api_datasets__dataset_id__cleaning_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/cleaning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clean Dataset */
+        post: operations["clean_dataset_api_datasets__dataset_id__cleaning_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -414,6 +448,39 @@ export interface components {
             sample_rows: number;
             /** Created At */
             created_at: string;
+        };
+        /** CleaningColumn */
+        CleaningColumn: {
+            /** Name */
+            name: string;
+            /** Count */
+            count: number;
+        };
+        /** CleaningFix */
+        CleaningFix: {
+            /**
+             * Fix
+             * @enum {string}
+             */
+            fix: "trim" | "case" | "numbers" | "duplicates";
+            /** Count */
+            count: number;
+            /** Columns */
+            columns?: components["schemas"]["CleaningColumn"][];
+        };
+        /** CleaningPreview */
+        CleaningPreview: {
+            /** Rows */
+            rows: number;
+            /** Rows After */
+            rows_after: number;
+            /** Fixes */
+            fixes: components["schemas"]["CleaningFix"][];
+        };
+        /** CleaningRequest */
+        CleaningRequest: {
+            /** Fixes */
+            fixes: ("trim" | "case" | "numbers" | "duplicates")[];
         };
         /** ColumnInfo */
         ColumnInfo: {
@@ -1593,6 +1660,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_cleaning_api_datasets__dataset_id__cleaning_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleaningRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleaningPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clean_dataset_api_datasets__dataset_id__cleaning_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleaningRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetUploadResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -1,4 +1,4 @@
-﻿# Decisions
+# Decisions
 
 ## Phase 2A
 
@@ -54,3 +54,15 @@
 ### Model evaluation uses one provider and no fallback
 - **Decision:** `evaluation/run.py` clears `LLM_FALLBACKS`. Provider outages are asked again, up to twice, and are never counted as wrong answers.
 - **Why:** Otherwise a fallback's answer would be counted for the main model.
+
+### Report snapshots are made by running the stored SQL again
+- **Decision:** The browser sends only an id. The server runs the stored query through the guard, the executor and masking, and keeps the masked rows.
+- **Why:** Chat history holds no rows, and rows sent by a browser could be anything. The source never changes, so the result is the same.
+
+### Outliers need both IQR and a robust z-score
+- **Decision:** A value counts when it is outside 1.5 IQR and past a z limit that grows with the sample; skewed positive columns are judged on a log scale.
+- **Why:** The usual 1.5 IQR or 3 sigma rule flags normal values in any large column (precision 0.16 on planted data).
+
+### Cleaning is strict about numbers
+- **Decision:** A column is converted only when every filled cell is clearly a number. `0042`, `1,5` and mixed currencies are left alone.
+- **Why:** Codes and European decimals would silently turn into wrong values.

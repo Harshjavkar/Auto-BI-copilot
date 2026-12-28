@@ -29,22 +29,22 @@ guardrails (G33 onward) before building.
 - [x] 11. Export PDF (Playwright Chromium) and Markdown: escaped, pinned items only, PII masked, no network or file access while rendering. Check text and pages of a real export.
 
 ## Phase 7 - Evaluation for the paper (needs a real key; never invent a result; fake-model runs are not results)
-- [ ] 12. 30 fixed questions over 2-3 datasets with checked gold SQL. No prompt tuning on them.
-- [ ] 13. One command reruns all and saves raw results with date, model, settings: SQL execution accuracy, latency, retry rate, missing/duplicate detection P/R, insight accuracy, attacks blocked.
-- [ ] 14. Baseline, then one change at a time: thinking off, sample rows on, one attempt instead of three.
-- [ ] 15. `docs/EVALUATION.md`, every number traced to a run.
+- [x] 12. 30 fixed questions over 2-3 datasets with checked gold SQL. No prompt tuning on them.
+- [ ] 13. One command reruns all and saves raw results with date, model, settings: SQL execution accuracy, latency, retry rate, missing/duplicate detection P/R, insight accuracy, attacks blocked. PARTLY DONE: detection, insights and attacks measured; the model parts need a valid key.
+- [ ] 14. Baseline, then one change at a time: thinking off, sample rows on, one attempt instead of three. NOT DONE: the key in `backend/.env` is rejected (401).
+- [ ] 15. `docs/EVALUATION.md`, every number traced to a run. PARTLY DONE: written from run `20261228-135001`; no model numbers.
 
 ## Phase 8 - Hardening and delivery
-- [ ] 16. All new checks in `scripts\gate.ps1`; run the full gate.
-- [ ] 17. Prompt-injection tests, pip/npm audits, secrets scan of git history, large-file timing, keyboard and label checks.
-- [ ] 18. Live check with a real key: `pytest -m live -s`, 5 questions on `data/samples/orders.csv`, 2 on SQLite, answers compared with own SQL.
-- [ ] 19. Full browser walk-through as a new user; fix what is broken.
-- [ ] 20. `scripts\start.ps1`, `README.md`; prove from a fresh clone.
-- [ ] 21. `docs/PAPER_MAPPING.md`.
-- [ ] 22. Update PHASES, GUARDRAILS, ARCHITECTURE, DECISIONS, RESUME.
+- [x] 16. All new checks in `scripts\gate.ps1`; run the full gate.
+- [x] 17. Prompt-injection tests, pip/npm audits, secrets scan of git history, large-file timing, keyboard and label checks.
+- [ ] 18. Live check with a real key: `pytest -m live -s`, 5 questions on `data/samples/orders.csv`, 2 on SQLite, answers compared with own SQL. NOT DONE: the live ping returned 401 `llm_auth_error`.
+- [x] 19. Full browser walk-through as a new user; fix what is broken.
+- [x] 20. `scripts\start.ps1`, `README.md`; prove from a fresh clone.
+- [x] 21. `docs/PAPER_MAPPING.md`.
+- [x] 22. Update PHASES, GUARDRAILS, ARCHITECTURE, DECISIONS, RESUME.
 
 ## Optional, last
-- [ ] 23. Simple cleaning (CSV only, saved as a NEW dataset, counts shown first): trim, drop exact duplicates, unify case, number-like text to numbers. Rerun the gate.
+- [x] 23. Simple cleaning (CSV only, saved as a NEW dataset, counts shown first): trim, drop exact duplicates, unify case, number-like text to numbers. Rerun the gate.
 
 ## If time runs short
 Cut in this order: cleaning, visual polish, ablations, scatter and pie, Markdown export, z-score.

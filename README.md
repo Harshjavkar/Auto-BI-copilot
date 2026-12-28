@@ -6,6 +6,7 @@ SQL you can read, with charts, insights and reports. It runs on your own compute
 ## What it does
 
 - **Quality:** missing values, duplicate rows, mixed types, dates and numbers stored as text, and more.
+- **Clean:** pick simple fixes for a CSV, see what each would change, and save a cleaned copy. Your file stays as it is.
 - **Ask:** a language model writes a SQL query; the app checks it, runs it read-only and shows the rows, a chart and the SQL.
 - **Insights:** trends, unusual values, correlations, largest shares and missing-data patterns, found by fixed calculations.
 - **Report:** pin answers and insights, add notes, and download a PDF or Markdown file.
@@ -60,12 +61,13 @@ cd frontend; npm run dev
 
 1. **Upload** `orders.csv`. The quality panel shows the score and the problems, such as five duplicate rows.
 2. **Schema**, then **Preview**: customer emails are masked.
-3. **Ask** (needs a key): "How many orders are there per region?" Open **View SQL** under the answer.
-4. Ask a follow-up: "And per month?" The chart changes to a line.
-5. Press **Add to report** under an answer.
-6. **Insights**: read a finding, open its supporting data, and add it to the report.
-7. **Report**: write a note, move an item up, then **Download PDF**.
-8. **Delete** the dataset. Its file, chats and report go with it.
+3. Under the quality panel, **Look for fixes**, tick some and **Save cleaned copy**.
+4. **Ask** (needs a key): "How many orders are there per region?" Open **View SQL** under the answer.
+5. Ask a follow-up: "And per month?" The chart changes to a line.
+6. Press **Add to report** under an answer.
+7. **Insights**: read a finding, open its supporting data, and add it to the report.
+8. **Report**: write a note, move an item up, then **Download PDF**.
+9. **Delete** the dataset. Its file, chats and report go with it.
 
 ## Privacy
 
@@ -84,6 +86,7 @@ cd frontend; npm run dev
 - Texts such as "N/A" are not counted as missing values. Only empty and blank cells are.
 - Insights look at 30 columns per table and at most 100,000 evenly spaced rows. Weak trends are often missed, and a
   single extreme value can hide a trend.
+- Cleaning is for CSV files and does not fill in missing values.
 - CSV and SQLite only, up to 50 MB and 2 million rows. The app writes SQL only, no Python.
 - Answers show at most 1,000 rows. Saved chats keep the question and SQL, not the rows.
 - Tested on Windows only.

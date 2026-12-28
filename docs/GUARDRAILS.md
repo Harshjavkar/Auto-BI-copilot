@@ -81,3 +81,16 @@ G22's memory cap is set on the engine but has no black-box test (no query exceed
 | G42 | PII is masked in snapshots, notes, titles and exports | `test_g42_*` | VERIFIED |
 | G43 | All report content is escaped in HTML, SVG and Markdown | `test_g43_*` | VERIFIED |
 | G44 | PDF rendering has no JavaScript, network or file access | `test_g44_*` | VERIFIED |
+
+## Phase 8 (cleaning, delivery)
+
+| # | Guardrail | Check | Status |
+|---|---|---|---|
+| G45 | Cleaning never changes the uploaded file; the result is a new dataset | `backend/tests/test_cleaning.py` `test_g45_*` | VERIFIED |
+| G46 | Cleaning responses hold column names and counts, never cell values | `test_g46_*` | VERIFIED |
+| G47 | A typed copy of a large CSV holds the same table, is never stale and is deleted with the dataset | `backend/tests/test_datasets.py` `test_typed_copy_*` | VERIFIED |
+| G48 | Every control has a name and the whole flow works with the keyboard | `frontend/e2e/keyboard.spec.ts` | VERIFIED |
+
+Checked by hand on 2026-12-28, not by the gate: `npm audit` and `pip-audit` report no known vulnerabilities. A scan of
+the whole git history found no key of a known format and not the configured key. Old commits do hold a `.venv` and
+small test databases (`backend/data*/`, `data/app.db`), removed from later commits; read them before making the repository public.

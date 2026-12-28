@@ -1,4 +1,4 @@
-﻿# Architecture
+# Architecture
 
 ## Overview
 Local-only FastAPI backend (`backend/app`) with SQLAlchemy registry (`data/app.db`) and per-dataset stored files under `DATA_DIR/datasets/<uuid>/`.
@@ -13,10 +13,19 @@ Local-only FastAPI backend (`backend/app`) with SQLAlchemy registry (`data/app.d
 - `app/services/storage.py`: safe upload storage (UUID dirs, server-generated filenames), extension/content/size validation, sanitized display names.
 - `app/services/dataset.py`: schema inspection (DuckDB for CSV, sqlite3 read-only for SQLite), column normalization, table-name sanitization.
 - `app/services/profiler.py`: deterministic profiling/quality engine (SQL aggregates + bounded samples), cached `profile.json`, PII masking, schema context builder.
-- `app/services/llm.py`: Nemotron/OpenAI-compatible client wrapper.
-
+- `app/services/llm.py`: Nemotron/OpenAI-compatible client with failover.
+- `app/services/chat.py`, `chat_prompt.py`, `chat_checks.py`, `chart_rules.py`: question to answer. Prompt, up to three attempts, SQL guard, read-only run, chart choice, number check. `chat_sessions.py` stores questions and SQL, never rows.
+- `app/services/sql_guard.py`, `sql_executor.py`, `result_masking.py`: allowlist guard on the parsed SQL, locked-down execution with time, memory and row limits, PII masking traced through the query.
+- `app/services/insights.py`, `insight_text.py`: fixed calculations, cached in `insights.json`; optional model wording that must pass checks.
+- `app/services/reports.py`, `report_export.py`, `svg_charts.py`: pinned masked snapshots; Markdown, and PDF through Chromium with JavaScript and all requests blocked.
+- `app/services/cleaning.py`: chosen fixes on a CSV, saved as a new dataset.
 - `frontend/`: Next.js UI. `lib/api.ts` is the only code that calls the backend; `lib/api-types.ts` is generated from `docs/contract/openapi.json`.
-- `verification/`: black-box API checks that start a real backend and import nothing from the app.
+- `verification/`: black-box API checks that start a real backend and import nothing from the app. `phase3/` covers chat with a fake model.
+- `evaluation/`: datasets, 30 questions with gold SQL, attacks, one command (`run.py`), raw results, and `report.py`, which writes `docs/EVALUATION.md`.
+- `scripts/`: `start.ps1` runs the app, `check.ps1` the backend checks, `gate.ps1` everything.
+
+## A dataset folder
+`DATA_DIR/datasets/<id>/` holds the untouched `source.csv` or `source.db`, `profile.json`, `insights.json` and, for a CSV of 1 MB or more, a typed Parquet copy. Deleting the dataset deletes the folder, its chats and its report.
 
 ## Profiling / quality (Phase 2A)
 - Profile computed per dataset, cached in `DATA_DIR/datasets/<id>/profile.json`; regenerated on force or source change.
