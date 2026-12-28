@@ -19,7 +19,6 @@ from app.services.llm import (
     NvidiaLLMClient,
     strip_reasoning,
 )
-from openai import APIStatusError, APITimeoutError
 from pydantic import BaseModel, SecretStr
 
 THINK_OPEN = "<think>"
@@ -173,146 +172,177 @@ async def test_complete_json_raises_after_max_attempts(fake_client: FakeLLMClien
 
 
 # ---------------------------------------------------------------------------
-# Resilience / backoff (NvidiaLLMClient with mocked transport)
+# Resilience (NvidiaLLMClient over a mocked HTTP transport)
+#
+# The old hand-written retry loop (time.sleep backoff) was removed in Phase 3: HTTP
+# retries are now the SDK's own (LLM_SDK_MAX_RETRIES). These tests drive the real SDK
+# through httpx2.MockTransport. Failover/cooldown tests live in test_llm_failover.py.
 # ---------------------------------------------------------------------------
 
 
-def _make_request(method: str = "POST", url: str = "https://api.nvidia.com/v1") -> httpx.Request:
-    return httpx.Request(method, url)
+def _completion_json(content: str) -> dict:
+    return {
+        "id": "c",
+        "object": "chat.completion",
+        "created": 0,
+        "model": "m",
+        "choices": [
+            {
+                "index": 0,
+                "message": {"role": "assistant", "content": content},
+                "finish_reason": "stop",
+            }
+        ],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+    }
 
 
-def _make_response(status_code: int) -> httpx.Response:
-    return httpx.Response(status_code, request=_make_request())
+def _scripted_client(key: str, outcomes: list, retries: int = 2):
+    """NvidiaLLMClient whose HTTP calls return ``outcomes`` in order."""
+    from app.core.config import Settings
+    from app.services.llm import CooldownRegistry
 
-
-def _status_error(status_code: int) -> APIStatusError:
-    return APIStatusError(
-        "error",
-        response=_make_response(status_code),
-        body={},
-    )
-
-
-def _configure_create(client: NvidiaLLMClient, outcomes: list):
-    """Replace the transport create call with scripted outcomes.
-
-    Each outcome is either an exception instance or an LLMResponse-compatible
-    object with ``choices[0].message.content``.
-    """
-
-    async def fake_create(*args, **kwargs):
+    def handler(request: httpx.Request) -> httpx.Response:
         outcome = outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
-        return outcome
+        if isinstance(outcome, int):
+            return httpx.Response(outcome, json={"error": "x"}, headers={"retry-after-ms": "0"})
+        return httpx.Response(200, json=_completion_json(outcome))
 
-    client._client.chat.completions.create = fake_create  # type: ignore[method-assign]
-
-
-class _FakeChoice:
-    def __init__(self, content: str):
-        self.message = _FakeMessage(content)
-
-
-class _FakeMessage:
-    def __init__(self, content: str):
-        self.content = content
-        self.reasoning_content = None
+    s = Settings(
+        NVIDIA_API_KEY=SecretStr(key),
+        NVIDIA_BASE_URL="https://x.test/v1",
+        LLM_SDK_MAX_RETRIES=retries,
+    )
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return NvidiaLLMClient(settings=s, http_client=http, cooldowns=CooldownRegistry())
 
 
-class _FakeCompletion:
-    def __init__(self, content: str):
-        self.choices = [_FakeChoice(content)]
-
-
-async def test_backoff_retries_on_429_then_succeeds(fake_client, monkeypatch, caplog):
-    from app.core.config import Settings
-
-    s = Settings(NVIDIA_API_KEY=SecretStr("sk-test-key"), NVIDIA_BASE_URL="https://x/v1")
-    client = NvidiaLLMClient(settings=s)
-
+async def test_sdk_retries_on_429_then_succeeds(caplog):
     caplog.set_level(logging.WARNING, logger="app.services.llm")
-
-    outcomes = [
-        _status_error(429),
-        _status_error(429),
-        _FakeCompletion("pong"),
-    ]
-    _configure_create(client, outcomes)
-
+    outcomes: list = [429, 429, "pong"]
+    client = _scripted_client("sk-test-key", outcomes)
     resp = await client.complete(
-        [{"role": "user", "content": "hi"}],
-        thinking=False,
-        temperature=0.0,
-        max_tokens=5,
+        [{"role": "user", "content": "hi"}], thinking=False, temperature=0.1, max_tokens=5
     )
     assert resp.content == "pong"
+    assert outcomes == []
     assert "sk-test-key" not in caplog.text
 
 
-async def test_backoff_retries_on_500_and_timeout(fake_client, caplog):
-    from app.core.config import Settings
-
-    s = Settings(NVIDIA_API_KEY=SecretStr("sk-test-key"), NVIDIA_BASE_URL="https://x/v1")
-    client = NvidiaLLMClient(settings=s)
-
-    outcomes = [
-        _status_error(500),
-        APITimeoutError(request=_make_request()),
-        _FakeCompletion("ok"),
-    ]
-    _configure_create(client, outcomes)
-
+async def test_sdk_retries_on_500_and_timeout():
+    outcomes: list = [500, httpx.ReadTimeout("slow"), "ok"]
+    client = _scripted_client("sk-test-key", outcomes)
     resp = await client.complete(
-        [{"role": "user", "content": "hi"}],
-        thinking=False,
-        temperature=0.0,
-        max_tokens=5,
+        [{"role": "user", "content": "hi"}], thinking=False, temperature=0.1, max_tokens=5
     )
     assert resp.content == "ok"
 
 
-async def test_no_retry_on_401(fake_client):
-    from app.core.config import Settings
-
-    s = Settings(NVIDIA_API_KEY=SecretStr("sk-test-key"), NVIDIA_BASE_URL="https://x/v1")
-    client = NvidiaLLMClient(settings=s)
-
+async def test_no_retry_on_401():
     from app.core.errors import LLMAuthError
 
-    _configure_create(client, [_status_error(401)])
-
+    outcomes: list = [401, "never reached"]
+    client = _scripted_client("sk-test-key", outcomes)
     with pytest.raises(LLMAuthError):
         await client.complete(
-            [{"role": "user", "content": "hi"}],
-            thinking=False,
-            temperature=0.0,
-            max_tokens=5,
+            [{"role": "user", "content": "hi"}], thinking=False, temperature=0.1, max_tokens=5
         )
+    assert outcomes == ["never reached"]
 
 
-async def test_api_key_never_in_logs_or_errors(fake_client, caplog):
-    from app.core.config import Settings
+async def test_api_key_never_in_logs_or_errors(caplog):
     from app.core.errors import LLMAuthError
 
-    s = Settings(NVIDIA_API_KEY=SecretStr("sk-secret-key-12345"), NVIDIA_BASE_URL="https://x/v1")
-    client = NvidiaLLMClient(settings=s)
-
-    caplog.set_level(logging.WARNING, logger="app.services.llm")
-
-    _configure_create(client, [_status_error(401)])
-
-    with pytest.raises(LLMAuthError):
+    caplog.set_level(logging.DEBUG)
+    client = _scripted_client("sk-secret-key-12345", [401])
+    with pytest.raises(LLMAuthError) as info:
         await client.complete(
-            [{"role": "user", "content": "hi"}],
-            thinking=False,
-            temperature=0.0,
-            max_tokens=5,
+            [{"role": "user", "content": "hi"}], thinking=False, temperature=0.1, max_tokens=5
         )
-
     assert "sk-secret-key-12345" not in caplog.text
-    err = LLMAuthError()
-    assert "sk-secret-key-12345" not in err.message
+    assert "sk-secret-key-12345" not in info.value.message
+    assert "sk-secret-key-12345" not in repr(client.providers)
+
+
+# ---------------------------------------------------------------------------
+# /api/llm/ping (fake clients; no network)
+# ---------------------------------------------------------------------------
+
+
+def _ping_with(client_factory, tmp_path):
+    from app.core.config import Settings
+    from app.main import create_app
+    from app.routers.llm import get_llm_client
+    from fastapi.testclient import TestClient
+
+    settings = Settings(DATA_DIR=str(tmp_path / "data"))
+    app = create_app(settings)
+    app.dependency_overrides[get_llm_client] = client_factory
+    with TestClient(app) as c:
+        return c.post("/api/llm/ping")
+
+
+def test_ping_returns_answering_model(tmp_path):
+    class Answering(LLMClient):
+        async def complete(self, messages, *, thinking, temperature, max_tokens):
+            assert [m["content"] for m in messages] == ["Reply with exactly the word pong."]
+            assert thinking is False
+            return LLMResponse(content="pong", model="fallback-model")
+
+    r = _ping_with(Answering, tmp_path)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True and body["model"] == "fallback-model" and body["latency_ms"] >= 0
+
+
+def test_ping_all_models_unavailable_is_503(tmp_path):
+    from app.core.errors import ModelUnavailable
+
+    class Down(LLMClient):
+        async def complete(self, messages, *, thinking, temperature, max_tokens):
+            raise ModelUnavailable()
+
+    r = _ping_with(Down, tmp_path)
+    assert r.status_code == 503
+    assert r.json() == {
+        "error": {
+            "code": "model_unavailable",
+            "message": "No language model is available right now. Try again later.",
+        }
+    }
+
+
+def test_ping_auth_error_is_401(tmp_path):
+    from app.core.errors import LLMAuthError
+
+    class Rejected(LLMClient):
+        async def complete(self, messages, *, thinking, temperature, max_tokens):
+            raise LLMAuthError()
+
+    r = _ping_with(Rejected, tmp_path)
+    assert r.status_code == 401 and r.json()["error"]["code"] == "llm_auth_error"
+
+
+def test_ping_accepts_no_user_prompt(tmp_path):
+    seen: list = []
+
+    class Recording(LLMClient):
+        async def complete(self, messages, *, thinking, temperature, max_tokens):
+            seen.append(list(messages))
+            return LLMResponse(content="pong", model="m")
+
+    from app.core.config import Settings
+    from app.main import create_app
+    from app.routers.llm import get_llm_client
+    from fastapi.testclient import TestClient
+
+    app = create_app(Settings(DATA_DIR=str(tmp_path / "data")))
+    app.dependency_overrides[get_llm_client] = Recording
+    with TestClient(app) as c:
+        c.post("/api/llm/ping", json={"prompt": "INJECTED-PROMPT"}, params={"prompt": "Q-PROMPT"})
+    assert "INJECTED-PROMPT" not in str(seen) and "Q-PROMPT" not in str(seen)
 
 
 # ---------------------------------------------------------------------------
