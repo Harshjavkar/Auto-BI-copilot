@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     PRIVACY_MODE: Literal["schema_only", "schema_plus_samples"] = "schema_only"
     SAMPLE_ROWS_MAX: int = Field(default=10, ge=1, le=10)
 
+    # Auto-insights (docs/contract/phase5.md)
+    INSIGHTS_MAX_ROWS: int = Field(default=100_000, ge=100)
+    INSIGHTS_MAX_COLUMNS: int = Field(default=30, ge=1)
+    INSIGHTS_TIMEOUT_SECONDS: float = Field(default=30, gt=0)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

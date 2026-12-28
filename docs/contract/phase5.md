@@ -2,8 +2,8 @@
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
-| GET | `/api/datasets/{id}/insights` | none | 200 `InsightReport`, template text, no model call | 422, 404, 408 `query_timeout` |
-| POST | `/api/datasets/{id}/insights/explain` | none | 200 `InsightReport`, model text where it passed the checks | 422, 404, 408, 429 `rate_limited` |
+| GET | `/api/datasets/{id}/insights` | none | 200 `InsightReport`, template text, no model call | 422, 404 |
+| POST | `/api/datasets/{id}/insights/explain` | none | 200 `InsightReport`, model text where it passed the checks | 422, 404, 429 `rate_limited` |
 
 `explain` never fails because of the model: insights keep their template text and `notice` says why.
 
@@ -33,9 +33,10 @@
 - **trend**: mean of a number per day, week, month, quarter or year (at least 6 periods). Reported when the
   Mann-Kendall test gives p < 0.01, a straight line explains at least half the variance (R² ≥ 0.5) and the
   fitted change is at least 10% of the mean.
-- **outliers**: at least 20 values. A value counts when it is outside 1.5 IQR **and** either beyond 3
-  standard deviations or outside 3 IQR. Not reported when more than 5% of values qualify (that is a
-  skewed or mixed column, not outliers).
+- **outliers**: at least 20 values. A value counts when it is outside 1.5 IQR **and** its robust z-score
+  (distance from the median over IQR/1.349) passes a limit that grows with the sample (two-sided normal,
+  p = 0.01 / n). Positive columns with skewness above 1 are judged on a log scale. Not reported when more
+  than 5% of values qualify (that is a mixed column, not outliers).
 - **correlation**: Pearson, at least 20 complete pairs, |r| ≥ 0.5, p < 0.01 after Bonferroni correction.
 - **top_contributor**: 2 to 50 categories, a non-negative number, sum per category. Reported when the
   largest share is at least 1.5 times an equal share and at least 25%.

@@ -12,6 +12,8 @@ import pytest
 from app.core import config as config_module
 from app.core.config import Settings
 
+from tests.chat_harness import h, make_harness  # noqa: F401  (shared fixtures)
+
 
 def pytest_configure(config):
     """Never use the provider or key from backend/.env, except in ``-m live`` runs (G36)."""

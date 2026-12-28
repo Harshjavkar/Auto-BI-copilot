@@ -12,6 +12,7 @@ dependencies = [
     "duckdb",
     "openai",
     "python-multipart",
+    "numpy",
     "pandas",
     "sqlglot>=30",
 ]
