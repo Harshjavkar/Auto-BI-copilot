@@ -49,12 +49,13 @@ from app.services.sql_types import (
 )
 
 QUESTION = "Total revenue by category"
+BAR_CHART: Any = {"type": "bar", "x": "category", "y": "revenue"}
 
 
 def answer_json(
     sql="SELECT category, SUM(amount) AS revenue FROM orders GROUP BY category",
     explanation="Adds amount for each category.",
-    chart={"type": "bar", "x": "category", "y": "revenue"},
+    chart: Any = BAR_CHART,
 ) -> str:
     return json.dumps({"sql": sql, "explanation": explanation, "chart_spec": chart})
 
@@ -546,3 +547,105 @@ def test_sanitize_feedback_strips_literals():
     text = sanitize_feedback("bad value 'O''Brien' in \"name\", got \"123.5\" and '42'")
     assert "Brien" not in text and "123.5" not in text and "42" not in text
     assert '"name"' in text
+
+
+# --- with the real failover client (mock HTTP transport) ---------------------------
+
+
+def _real_client(script: dict[str, list], counts: dict[str, int], **overrides):
+    import httpx2
+    from app.core.config import LLMFallback
+    from app.services.llm import CooldownRegistry, NvidiaLLMClient
+    from pydantic import SecretStr
+
+    def handler(request):
+        host = request.url.host
+        counts[host] = counts.get(host, 0) + 1
+        status, content = script[host][0]
+        body = {
+            "id": "c",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "m",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": content},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }
+        return httpx2.Response(status, json=body if status == 200 else {"error": "x"})
+
+    fallbacks = [
+        LLMFallback(name=h, base_url=f"http://{h}/v1", model=f"{h}-model")
+        for h in script
+        if h != "primary.test"
+    ]
+    settings = Settings(
+        NVIDIA_API_KEY=SecretStr("fake-primary-key"),
+        NVIDIA_BASE_URL="http://primary.test/v1",
+        NVIDIA_MODEL="primary-model",
+        LLM_SDK_MAX_RETRIES=0,
+        LLM_FALLBACKS=fallbacks,
+        **overrides,
+    )
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+    client = NvidiaLLMClient(settings=settings, http_client=http, cooldowns=CooldownRegistry())
+    return settings, client
+
+
+async def test_failover_does_not_reset_validation_attempts():
+    counts: dict[str, int] = {}
+    settings, client = _real_client(
+        {"primary.test": [(500, None)], "fb.test": [(200, "not json")]}, counts
+    )
+    engine = ChatEngine(settings, client, guard=FakeGuard(), executor=FakeExecutor())
+    events = Events()
+    with pytest.raises(LLMOutputError):
+        await engine.answer(make_ctx(), QUESTION, [], events)
+    assert counts == {"primary.test": 1, "fb.test": 3}  # primary cooled after one failure
+    models = [d["model"] for n, d in events.items if d.get("stage") == "generating"]
+    assert models == ["primary-model", "fb.test-model", "fb.test-model", "fb.test-model"]
+
+
+async def test_failovers_count_toward_the_six_call_budget():
+    counts: dict[str, int] = {}
+    settings, client = _real_client(
+        {"primary.test": [(503, None)], "fb1.test": [(503, None)], "fb2.test": [(200, "bad")]},
+        counts,
+        LLM_COOLDOWN_SECONDS=0,  # nothing cools, so every attempt walks the whole chain
+    )
+    engine = ChatEngine(settings, client, guard=FakeGuard(), executor=FakeExecutor())
+    with pytest.raises(LLMOutputError):
+        await engine.answer(make_ctx(), QUESTION, [], Events())
+    assert sum(counts.values()) == 6
+
+
+async def test_real_client_success_reports_answering_model():
+    counts: dict[str, int] = {}
+    settings, client = _real_client(
+        {"primary.test": [(402, None)], "fb.test": [(200, answer_json())]}, counts
+    )
+    engine = ChatEngine(settings, client, guard=FakeGuard(), executor=FakeExecutor())
+    outcome = await engine.answer(make_ctx(), QUESTION, [], Events())
+    assert outcome.model == "fb.test-model" and outcome.attempts == 1
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"sql": "   ", "explanation": "x", "chart_spec": null}',
+        '{"sql": 42, "explanation": "x", "chart_spec": null}',
+        '{"sql": "SELECT 1", "explanation": 7, "chart_spec": null}',
+        '["SELECT 1", "x", null]',
+        '{"explanation": "x"}',
+        '{"sql": "SELECT 1", "explanation": ',
+    ],
+)
+def test_parse_model_answer_rejects_bad_shapes(content):
+    from app.services.chat import parse_model_answer
+
+    with pytest.raises(ValueError):
+        parse_model_answer(content)

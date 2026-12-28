@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 PrivacyMode = Literal["schema_only", "schema_plus_samples"]
 
@@ -22,6 +22,13 @@ class ModelAnswer(BaseModel):
     sql: str = Field(min_length=1, max_length=20_000)
     explanation: Optional[str] = Field(default=None, max_length=4000)
     chart_spec: Optional[Any] = None
+
+    @field_validator("sql")
+    @classmethod
+    def _sql_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("sql is blank")
+        return value.strip()
 
 
 class CreateSessionRequest(BaseModel):
