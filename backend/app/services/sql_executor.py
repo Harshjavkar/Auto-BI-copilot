@@ -40,6 +40,7 @@ from sqlglot import exp
 from ..core.config import get_settings
 from ..core.errors import AppError, UploadError
 from . import dataset as dataset_service
+from . import result_masking
 from .profiler import quote_ident, scrub_text
 from .sql_guard import guard_tree, render, set_limit
 from .sql_types import Dialect, GuardedQuery, QueryError, QueryResult, QueryTimeout, ResultColumn
@@ -270,22 +271,27 @@ def execute_query(
     con = connect(ds, memory_limit_mb=memory_limit_mb)
     try:
         if ds.kind == "csv":
-            columns, raw_rows = _run_duckdb(con, sql, limit + 1, timeout_seconds, identifiers)
+            names, types, raw_rows = _run_duckdb(con, sql, limit + 1, timeout_seconds, identifiers)
         else:
-            columns, raw_rows = _run_sqlite(con, sql, limit + 1, timeout_seconds, identifiers)
+            names, types, raw_rows = _run_sqlite(con, sql, limit + 1, timeout_seconds, identifiers)
     finally:
         con.close()
 
     truncated = len(raw_rows) > limit
     rows = [[json_safe(v) for v in row] for row in raw_rows[:limit]]
-    if ds.kind != "csv":
-        columns = [ResultColumn(name=n, type=_sqlite_type(rows, i)) for i, n in enumerate(columns)]
+    if types is None:
+        types = [_sqlite_type(rows, i) for i in range(len(names))]
+    # G30: mask every output column traced to a PII (or unprofiled) source column.
+    sources = result_masking.trace_sources(tree, ds.dialect, ds.tables)
+    hints = result_masking.dataset_hints(ds.id, ds.tables, settings)
+    rows, masked = result_masking.mask_rows(names, rows, sources=sources, hints=hints)
     return QueryResult(
-        columns=columns,
+        columns=[ResultColumn(name=n, type=t) for n, t in zip(names, types, strict=True)],
         rows=rows,
         row_count=len(rows),
         truncated=truncated,
         elapsed_ms=round((time.monotonic() - started) * 1000, 2),
+        masked_columns=masked,
     )
 
 
@@ -311,8 +317,7 @@ def _run_duckdb(con, sql: str, fetch: int, timeout: float, identifiers: set[str]
         raise QueryError(sanitize_error(exc, identifiers)) from None
     finally:
         timer.cancel()
-    columns = [ResultColumn(name=str(d[0]), type=str(d[1])) for d in description]
-    return columns, raw_rows
+    return [str(d[0]) for d in description], [str(d[1]) for d in description], raw_rows
 
 
 def _run_sqlite(con, sql: str, fetch: int, timeout: float, identifiers: set[str]):
@@ -336,7 +341,7 @@ def _run_sqlite(con, sql: str, fetch: int, timeout: float, identifiers: set[str]
         raise QueryError(sanitize_error(exc, identifiers)) from None
     finally:
         con.set_progress_handler(None, 0)
-    return [str(d[0]) for d in description], raw_rows
+    return [str(d[0]) for d in description], None, raw_rows
 
 
 def _sqlite_type(rows: list[list[Any]], index: int) -> str:

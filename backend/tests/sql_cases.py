@@ -23,6 +23,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from app.core import config as _config_module
+
+# Other test modules replace ``config.get_settings`` with a lambda and never restore
+# it. The routers depend on the original function, so capture it at import time.
+_ORIGINAL_GET_SETTINGS = _config_module.get_settings
 
 TABLE = "orders"
 COLUMNS = (
@@ -357,7 +362,7 @@ def make_sample_csv(out: Path) -> Path:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.OUT = out
+    vars(module)["OUT"] = out
     with contextlib.redirect_stdout(io.StringIO()):
         module.main()
     return out
@@ -411,8 +416,9 @@ def app_env(tmp: Path) -> Iterator[Env]:
     from app.main import create_app
     from fastapi.testclient import TestClient
 
-    original = config_module.get_settings
-    original.cache_clear()
+    original = _ORIGINAL_GET_SETTINGS
+    if hasattr(original, "cache_clear"):
+        original.cache_clear()
     settings = Settings(DATA_DIR=str(tmp / "data"))
     mp = pytest.MonkeyPatch()
     mp.setattr(config_module, "settings", settings, raising=False)

@@ -65,8 +65,31 @@ _PHONE_RE = re.compile(r"^(?=(?:.*\d){7,15}$)(?=.*[- .()])[\+()]*[\d][\d\s().-]{
 _CARD_RE = re.compile(r"^\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}$")
 # Strict patterns scrubbed from every emitted value, even in columns that are not
 # PII overall (e.g. one email address in a free-text notes column).
-_INLINE_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# The look-behind keeps the email pattern linear: a match can only start where a
+# run of local-part characters starts.
+_INLINE_EMAIL_RE = re.compile(
+    r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+)
 _INLINE_CARD_RE = re.compile(r"(?<![\d.])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?!\d)")
+# National-ID-like numbers inside free text: formatted US SSN (3-2-4), formatted
+# 12-digit IDs in 4-4-4 groups (e.g. Aadhaar), UK National Insurance numbers.
+_INLINE_NATIONAL_ID_RE = re.compile(
+    r"(?<![\w\-.])(?:\d{3}([ -])\d{2}\1\d{4}|\d{4}([ -])\d{4}\2\d{4})(?![\w\-]|\.\d)"
+    r"|\b[A-Z]{2} ?\d{2} ?\d{2} ?\d{2} ?[A-D]\b"
+)
+# Formatted phone numbers inside free text. Separators are required (or a leading
+# "+"), so dates, decimals, times, IPs and plain numbers are left alone; a match
+# must also hold 7-15 digits.
+_INLINE_PHONE_RE = re.compile(
+    r"(?<![\w+.\-/(])(?:"
+    r"\+\d{1,3}[ .\-]?(?:\(\d{1,4}\)[ .\-]?)?\d{1,5}(?:[ .\-]\d{1,5}){1,4}"
+    r"|\+\d{8,15}"
+    r"|\(\d{2,5}\)[ .\-]?\d{2,5}(?:[ .\-]\d{2,5}){1,3}"
+    r"|\d{3}([.\-])\d{3}\1\d{4}"
+    r"|\d{3} \d{3} \d{4}"
+    r"|\d{5}[ \-]\d{5}"
+    r")(?![\w\-]|\.\d)"
+)
 _NATIONAL_ID_RE = re.compile(r"^\d{3}[\s\-]?\d{2}[\s\-]?\d{4}$|^\d{9,15}$")
 _NAME_RE = re.compile(r"^[A-Za-z]+ [A-Za-z'.]+(?: [A-Za-z]+)?$")
 
@@ -1252,14 +1275,23 @@ def _percentile(sorted_values: list[float], p: float) -> Optional[float]:
 
 
 def scrub_text(text: str) -> str:
-    """Replace inline PII (emails, card numbers) inside free text with ``[pii:<hint>]``.
+    """Replace inline PII inside free text with ``[pii:<hint>]``.
 
-    Shared by every place that emits cell text: profile values, preview, prompt
-    samples, query results and engine error messages.
+    Detects emails, 16-digit card numbers, formatted national-ID-like numbers and
+    formatted phone numbers. Not detected: personal names, and numbers without
+    separators (a bare 10-digit phone looks like any other ID). Shared by every
+    place that emits cell text: profile values, preview, prompt samples, query
+    results and engine error messages.
     """
     text = _INLINE_EMAIL_RE.sub(f"[pii:{PiiHint.EMAIL.value}]", text)
     text = _INLINE_CARD_RE.sub(f"[pii:{PiiHint.CARD_LIKE.value}]", text)
-    return text
+    text = _INLINE_NATIONAL_ID_RE.sub(f"[pii:{PiiHint.NATIONAL_ID_LIKE.value}]", text)
+    return _INLINE_PHONE_RE.sub(_phone_sub, text)
+
+
+def _phone_sub(m: re.Match[str]) -> str:
+    digits = sum(ch.isdigit() for ch in m.group(0))
+    return f"[pii:{PiiHint.PHONE.value}]" if 7 <= digits <= 15 else m.group(0)
 
 
 def _truncate(v, limit: int = _TOP_VALUE_LEN) -> str:

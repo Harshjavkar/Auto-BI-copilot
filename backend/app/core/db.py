@@ -53,6 +53,7 @@ engine, SessionLocal = create_engine_and_session()
 def init_db(settings=None) -> None:
     """Create all SQLAlchemy-mapped tables."""
     # Import models so they register on Base.metadata before create_all.
+    from ..models import chat as _chat_model  # noqa: F401
     from ..models import dataset as _dataset_model  # noqa: F401
 
     settings = settings or get_settings()
