@@ -186,6 +186,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/datasets/{dataset_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Insights */
+        get: operations["get_insights_api_datasets__dataset_id__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/insights/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explain Insights */
+        post: operations["explain_insights_api_datasets__dataset_id__insights_explain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_datasets__dataset_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set Title */
+        patch: operations["set_title_api_datasets__dataset_id__report_patch"];
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/report/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin */
+        post: operations["pin_api_datasets__dataset_id__report_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/report/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unpin */
+        delete: operations["unpin_api_report_items__item_id__delete"];
+        options?: never;
+        head?: never;
+        /** Set Note */
+        patch: operations["set_note_api_report_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/report/items/{item_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move */
+        post: operations["move_api_report_items__item_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/report/export.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Markdown */
+        get: operations["export_markdown_api_datasets__dataset_id__report_export_md_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/report/export.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Pdf */
+        get: operations["export_pdf_api_datasets__dataset_id__report_export_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -458,6 +596,72 @@ export interface components {
              */
             status: string;
         };
+        /** Insight */
+        Insight: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "trend" | "outliers" | "correlation" | "top_contributor" | "missing";
+            /** Table */
+            table: string;
+            /** Columns */
+            columns: string[];
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /**
+             * Text Source
+             * @default template
+             * @enum {string}
+             */
+            text_source: "template" | "model";
+            /** Stats */
+            stats: {
+                [key: string]: number;
+            };
+            /** Direction */
+            direction?: ("up" | "down") | null;
+            data: components["schemas"]["InsightData"];
+            /** Chart Spec */
+            chart_spec?: {
+                [key: string]: string;
+            } | null;
+            /** Caveats */
+            caveats?: string[];
+        };
+        /** InsightColumn */
+        InsightColumn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /** InsightData */
+        InsightData: {
+            /** Columns */
+            columns: components["schemas"]["InsightColumn"][];
+            /** Rows */
+            rows: unknown[][];
+        };
+        /** InsightReport */
+        InsightReport: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Generated At */
+            generated_at: string;
+            /** Model */
+            model?: string | null;
+            /** Notice */
+            notice?: string | null;
+            /** Limits */
+            limits?: string[];
+            /** Insights */
+            insights?: components["schemas"]["Insight"][];
+        };
         /** LLPingResponse */
         LLPingResponse: {
             /** Ok */
@@ -466,6 +670,19 @@ export interface components {
             model: string;
             /** Latency Ms */
             latency_ms: number;
+        };
+        /** MoveRequest */
+        MoveRequest: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down";
+        };
+        /** NoteRequest */
+        NoteRequest: {
+            /** Note */
+            note: string;
         };
         /** NumericStats */
         NumericStats: {
@@ -489,6 +706,18 @@ export interface components {
          * @enum {string}
          */
         PiiHint: "none" | "email" | "phone" | "card_like" | "national_id_like" | "name_like";
+        /** PinRequest */
+        PinRequest: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answer" | "chart" | "insight";
+            /** Message Id */
+            message_id?: string | null;
+            /** Insight Id */
+            insight_id?: string | null;
+        };
         /** ProfileSummary */
         ProfileSummary: {
             /** Quality Score */
@@ -522,6 +751,60 @@ export interface components {
          * @enum {string}
          */
         QualityIssueCode: "HIGH_NULLS" | "ALL_NULL" | "CONSTANT_COLUMN" | "DUPLICATE_ROWS" | "DUPLICATE_KEY" | "MIXED_TYPES" | "NUMERIC_AS_TEXT" | "DATE_AS_TEXT" | "WHITESPACE_PADDING" | "INCONSISTENT_CASE" | "NEGATIVE_IN_NONNEGATIVE_LIKE" | "FUTURE_DATES" | "HIGH_CARDINALITY_TEXT" | "PII_DETECTED" | "EMPTY_STRING_AS_NULL";
+        /** ReportItemOut */
+        ReportItemOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "answer" | "chart" | "insight";
+            /** Title */
+            title: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Sql */
+            sql?: string | null;
+            /** Source */
+            source: string;
+            /** Caveats */
+            caveats?: string[];
+            /** Chart Spec */
+            chart_spec?: {
+                [key: string]: string;
+            } | null;
+            /** Columns */
+            columns: components["schemas"]["InsightColumn"][];
+            /** Rows */
+            rows: unknown[][];
+            /** Row Count */
+            row_count: number;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Created At */
+            created_at: string;
+        };
+        /** ReportOut */
+        ReportOut: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Title */
+            title: string;
+            /** Items */
+            items: components["schemas"]["ReportItemOut"][];
+        };
         /**
          * SemanticType
          * @enum {string}
@@ -572,6 +855,11 @@ export interface components {
             max_len?: number | null;
             /** Avg Len */
             avg_len?: number | null;
+        };
+        /** TitleRequest */
+        TitleRequest: {
+            /** Title */
+            title: string;
         };
         /**
          * TopValue
@@ -985,6 +1273,326 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_insights_api_datasets__dataset_id__insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_insights_api_datasets__dataset_id__insights_explain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_datasets__dataset_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_title_api_datasets__dataset_id__report_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TitleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_api_datasets__dataset_id__report_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpin_api_report_items__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_note_api_report_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_api_report_items__item_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_markdown_api_datasets__dataset_id__report_export_md_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_pdf_api_datasets__dataset_id__report_export_pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -2,18 +2,22 @@
 
 import { useState } from "react";
 import { AskTab } from "@/components/ask-tab";
+import { InsightsTab } from "@/components/insights-tab";
 import { PreviewTab } from "@/components/preview-tab";
 import { QualityPanel } from "@/components/quality-panel";
+import { ReportTab } from "@/components/report-tab";
 import { SchemaTab } from "@/components/schema-tab";
 import { ErrorState, LoadingState } from "@/components/states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Dataset, DatasetDetail, DatasetProfile } from "@/lib/api";
 import { formatCount } from "@/lib/format";
+import type { Report } from "@/lib/report";
 import { useApi } from "@/lib/use-api";
 
 export function DatasetView({ dataset }: { dataset: Dataset }) {
   const detail = useApi<DatasetDetail>(`/api/datasets/${dataset.id}`);
   const profile = useApi<DatasetProfile>(`/api/datasets/${dataset.id}/profile`);
+  const report = useApi<Report>(`/api/datasets/${dataset.id}/report`);
   const [tableIndex, setTableIndex] = useState(0);
 
   const tables = detail.data?.schema.tables;
@@ -60,6 +64,8 @@ export function DatasetView({ dataset }: { dataset: Dataset }) {
                 <TabsTrigger value="schema">Schema</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
                 <TabsTrigger value="ask">Ask</TabsTrigger>
+                <TabsTrigger value="insights">Insights</TabsTrigger>
+                <TabsTrigger value="report">Report</TabsTrigger>
               </TabsList>
               <TabsContent value="schema">
                 <SchemaTab
@@ -77,7 +83,13 @@ export function DatasetView({ dataset }: { dataset: Dataset }) {
               </TabsContent>
               {/* Kept mounted so answers survive a look at another tab. */}
               <TabsContent value="ask" keepMounted>
-                <AskTab datasetId={dataset.id} />
+                <AskTab datasetId={dataset.id} onPinned={report.reload} />
+              </TabsContent>
+              <TabsContent value="insights">
+                <InsightsTab datasetId={dataset.id} onPinned={report.reload} />
+              </TabsContent>
+              <TabsContent value="report">
+                <ReportTab datasetId={dataset.id} report={report} />
               </TabsContent>
             </Tabs>
           </>

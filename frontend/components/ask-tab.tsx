@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Chart } from "@/components/chart";
+import { PinButton } from "@/components/pin-button";
 import { ResultTable } from "@/components/result-table";
 import { ErrorState, LoadingState } from "@/components/states";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -26,7 +27,7 @@ const MAX_QUESTION = 1000;
 /** Which chat is on screen. `key` stays the same when a new chat gets its session id. */
 type Open = { key: number; sessionId: string | null; stored: boolean };
 
-export function AskTab({ datasetId }: { datasetId: string }) {
+export function AskTab({ datasetId, onPinned }: { datasetId: string; onPinned?: () => void }) {
   const sessions = useApi<ChatSessionList>(`/api/datasets/${datasetId}/chat/sessions`);
   const [open, setOpen] = useState<Open>({ key: 0, sessionId: null, stored: false });
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -51,12 +52,13 @@ export function AskTab({ datasetId }: { datasetId: string }) {
     <div className="grid gap-6 pt-2 xl:grid-cols-[minmax(0,1fr)_13rem]">
       <div className="min-w-0">
         {open.sessionId && open.stored ? (
-          <StoredChat key={open.key} sessionId={open.sessionId} />
+          <StoredChat key={open.key} sessionId={open.sessionId} onPinned={onPinned} />
         ) : (
           <Conversation
             key={open.key}
             datasetId={datasetId}
             history={[]}
+            onPinned={onPinned}
             sessionId={open.sessionId}
             onCreated={(id) => {
               setOpen((o) => ({ ...o, sessionId: id }));
@@ -137,7 +139,7 @@ function chatLabel(session: ChatSession): string {
   return `Chat, ${time}`;
 }
 
-function StoredChat({ sessionId }: { sessionId: string }) {
+function StoredChat({ sessionId, onPinned }: { sessionId: string; onPinned?: () => void }) {
   const { data, error, reload } = useApi<ChatSessionDetail>(`/api/chat/sessions/${sessionId}`);
   // Keep the first load: later answers are shown live, with their rows.
   if (error && !data) {
@@ -150,6 +152,7 @@ function StoredChat({ sessionId }: { sessionId: string }) {
       sessionId={sessionId}
       session={data.session}
       history={data.messages}
+      onPinned={onPinned}
     />
   );
 }
@@ -169,12 +172,14 @@ function Conversation({
   session,
   history,
   onCreated,
+  onPinned,
 }: {
   datasetId: string;
   sessionId: string | null;
   session?: ChatSession;
   history: ChatMessage[];
   onCreated?: (id: string) => void;
+  onPinned?: () => void;
 }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [text, setText] = useState("");
@@ -256,16 +261,45 @@ function Conversation({
               <Failure code={m.error?.code ?? ""} message={m.error?.message ?? ""} />
             )}
             {m.sql && <Sql sql={m.sql} />}
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void ask(m.question)}>
-              Ask again
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void ask(m.question)}>
+                Ask again
+              </Button>
+              {m.status === "answered" && (
+                <PinButton
+                  datasetId={datasetId}
+                  pin={{ kind: "answer", message_id: m.id }}
+                  about={m.question}
+                  onPinned={onPinned}
+                />
+              )}
+            </div>
           </li>
         ))}
         {entries.map((e) => (
           <li key={e.id} className="space-y-3">
             <Question text={e.question} />
             {e.answer ? (
-              <AnswerView answer={e.answer} />
+              <>
+                <AnswerView answer={e.answer} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <PinButton
+                    datasetId={datasetId}
+                    pin={{ kind: "answer", message_id: e.answer.message_id }}
+                    about={e.question}
+                    onPinned={onPinned}
+                  />
+                  {e.answer.chart_spec && e.answer.chart_spec.type !== "table" && (
+                    <PinButton
+                      datasetId={datasetId}
+                      pin={{ kind: "chart", message_id: e.answer.message_id }}
+                      label="Add chart only"
+                      about={e.question}
+                      onPinned={onPinned}
+                    />
+                  )}
+                </div>
+              </>
             ) : e.error ? (
               <Failure
                 code={e.error.code}

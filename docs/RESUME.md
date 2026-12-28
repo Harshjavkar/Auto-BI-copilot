@@ -4,7 +4,7 @@ Continue from this file, `docs/PHASES.md` (the plan and step numbers), `docs/con
 `git log`. Replace old text; keep it short and correct.
 
 ## Now
-Phase 4 done (steps 4-6). Phase 5 (steps 7-9): `docs/contract/phase5.md`, `backend/app/services/insights.py`.
+Phases 5 and 6 done (steps 7-11). Phase 7 (steps 12-15): `evaluation/`.
 
 ## Blocked: needs the user
 The key in `backend/.env` is not a valid NVIDIA key: the live ping (`pytest -m live -s`, 2026-12-28)
@@ -22,6 +22,9 @@ returned 401 `llm_auth_error`. Steps 14 and 18 and the model part of 13 wait for
 - Steps 1-3: `check.ps1` ALL CHECKS PASSED (886 unit tests), `verification/phase3` 173 passed, OpenAPI and TS types exported.
 
 - Steps 4-6: 30 component tests, 10 browser tests (fake model on port 8099) passed; backend 920 unit tests passed.
+- Steps 7-9: `test_insights.py` 34 passed. Planted data (600 rows, seeds 0-39, also used to tune): precision 0.99, recall 0.97-0.98; the misses are weak 15% trends. One extreme value can hide a trend (R² rule).
+- Steps 10-11: `test_reports.py` 33 passed. A 9-page PDF with 8 charts was exported from a live server and every page looked at.
+- After steps 7-11: 987 backend unit tests, `verification/phase3` green, 38 component tests, 12 browser tests.
 
 ### Tests changed in Phase 3 (all test faults, contract was right or was clarified)
 - `test_truncated_when_more_rows_exist` (unit): `LIMIT 7` is no longer "truncated"; it contradicted the black-box G21 test.
@@ -37,7 +40,7 @@ None expected, except the stray `test_g28_g32_chat.py`.
 None known.
 
 ## Next action
-Step 7: compute insights.
+Step 12: write 30 questions with gold SQL in `evaluation/`.
 
 ## Commands
 - Backend checks: `scripts\check.ps1`

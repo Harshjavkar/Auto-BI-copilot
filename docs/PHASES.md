@@ -20,13 +20,13 @@ guardrails (G33 onward) before building.
 - [x] 6. Component tests and one Playwright test (upload, question, chart) on a fake model. Tests never call the real provider.
 
 ## Phase 5 - Auto-insights
-- [ ] 7. Fixed code computes trends, outliers (IQR, z-score), correlations, top contributors, missing-data patterns. Time and column limits. No PII columns.
-- [ ] 8. The model only words computed numbers; text with any other number is rejected; template text when no model.
-- [ ] 9. Insights tab: supporting data, "Add to report", caveats. Planted-data tests with precision and recall.
+- [x] 7. Fixed code computes trends, outliers (IQR, z-score), correlations, top contributors, missing-data patterns. Time and column limits. No PII columns.
+- [x] 8. The model only words computed numbers; text with any other number is rejected; template text when no model.
+- [x] 9. Insights tab: supporting data, "Add to report", caveats. Planted-data tests with precision and recall.
 
 ## Phase 6 - Reports
-- [ ] 10. Pin answers, charts, insights; notes; up/down reorder; masked snapshot per pin.
-- [ ] 11. Export PDF (Playwright Chromium) and Markdown: escaped, pinned items only, PII masked, no network or file access while rendering. Check text and pages of a real export.
+- [x] 10. Pin answers, charts, insights; notes; up/down reorder; masked snapshot per pin.
+- [x] 11. Export PDF (Playwright Chromium) and Markdown: escaped, pinned items only, PII masked, no network or file access while rendering. Check text and pages of a real export.
 
 ## Phase 7 - Evaluation for the paper (needs a real key; never invent a result; fake-model runs are not results)
 - [ ] 12. 30 fixed questions over 2-3 datasets with checked gold SQL. No prompt tuning on them.
