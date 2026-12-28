@@ -112,6 +112,30 @@ Messages never contain prompt text, cell values, keys, or paths.
 names an env var holding that provider's key (may be empty for local Ollama). Only these
 entries and the primary are ever contacted (G31).
 
+An entry may also set `"supports_thinking": true`; otherwise the thinking switch
+(`chat_template_kwargs`) is not sent to it. The primary NVIDIA Nemotron model gets it when
+`LLM_THINKING=true`.
+
+## What the model receives and returns (observable at the provider)
+
+Requests go to `{base_url}/chat/completions` (OpenAI-compatible). Message order: one
+`system` message (stable instructions), then one `user` message with the dataset schema,
+then prior turns of the same session (question and SQL only), then the question last.
+
+- Untrusted dataset text (table and column names, masked sample cells) appears only between
+  the lines `<<<DATASET_SCHEMA` and `DATASET_SCHEMA>>>`. The question appears only between
+  `<<<QUESTION` and `QUESTION>>>`. Any `<<<` or `>>>` inside untrusted text or the question
+  is escaped (rendered as `\<<<` / `\>>>`), so it cannot close a block (G23).
+- Column names in the schema block are the cleaned names from dataset detail.
+- `schema_only`: no cell values at all, and no top values or min/max for PII columns.
+  `schema_plus_samples`: up to `sample_rows` rows per table, PII cells shown as `[pii:<hint>]`,
+  and inline emails, card numbers and phone numbers in any cell scrubbed (G26).
+- The model must return one JSON object:
+  `{"sql": str, "explanation": str, "chart_spec": {...} | null}`. `<think>` blocks,
+  `reasoning_content`, and markdown fences are tolerated and stripped. Anything else that
+  fails validation counts as one validation attempt (G24, G25).
+- The same messages go to a fallback as to the primary (G31).
+
 ## Python interfaces (A <-> B)
 
 Defined in `backend/app/services/sql_types.py`, `sql_guard.py`, `sql_executor.py`.
