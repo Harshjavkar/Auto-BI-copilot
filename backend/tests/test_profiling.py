@@ -489,7 +489,7 @@ def test_messy_dataset_expected_issues(client):
     # Check for inconsistent case in categorical column
     assert ("category", "INCONSISTENT_CASE") in imap, all_codes
 
-    # notes: blank strings -> EMPTY_STRING_AS_NULL not detected (column is not TEXT type).
+    # notes: blank strings are reported (see test_blank_strings_are_reported).
     # Inconsistent case still detected for text columns.
 
     # all_null_col.
@@ -1194,3 +1194,22 @@ def test_thing_headers_do_not_switch_off_the_other_checks(value):
 
     hint, _ = Profiler.__new__(Profiler)._pii_hint([value] * 10, "product_name")
     assert hint != PiiHint.NONE
+
+
+def test_blank_strings_are_reported(client, tmp_path):
+    """Regression: blanks were dropped from the sample before the check, so it never fired."""
+    c, _, _ = client
+    rows = [["a", "Oak"], ["b", "  "], ["c", "Elm"], ["d", " "], ["e", "Oak"]]
+    ddl = "CREATE TABLE t (code TEXT, wood TEXT, n INTEGER)"
+    inserts = [f"INSERT INTO t VALUES ('{a}', '{b.strip()}', 1)" for a, b in rows]
+    db = _make_sqlite_bytes(tmp_path, [("t", ddl, inserts)])
+    r = c.post("/api/datasets", files={"file": ("t.db", db)})
+    for dataset_id in (_upload_csv(c, ["code", "wood"], rows), r.json()["id"]):
+        table = c.get(f"/api/datasets/{dataset_id}/profile").json()["tables"][0]
+        counts = {
+            col["name"]: i["count"]
+            for col in table["columns"]
+            for i in col["issues"]
+            if i["code"] == "EMPTY_STRING_AS_NULL"
+        }
+        assert counts == {"wood": 2}

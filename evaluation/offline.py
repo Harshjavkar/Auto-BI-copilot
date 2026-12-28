@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FIRST_DIRTY_SEED = 201  # seeds 1 to 100 found the blank-cell bug
 FIRST_INSIGHT_SEED = 1000  # seeds 0 to 39 were used while the insight rules were written
 FORMS = ["empty", "blank", "marker"]
 

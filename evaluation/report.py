@@ -89,7 +89,9 @@ Recall:
 
 {chart("missing", "form", "columns found, %", bars)}
 
-The app does not treat texts such as N/A as missing. That is a real gap, not a measuring error.
+The app does not treat texts such as N/A as missing. That is a real gap, not a measuring error. The first run
+(`evaluation/results/20261228-134614`, tables 1 to 100) also found no blank cells at all, 0 of 70: that check
+never ran. The bug was fixed, and this run uses new tables, {records[0]["seed"]} to {records[-1]["seed"]}.
 
 **Exact duplicate rows:** precision {share(d_tp, d_tp + d_fp)}, recall {share(d_tp, len(exact))}
 (95% interval {interval(d_tp, len(exact))}). The reported number of extra rows was exactly right in
@@ -147,6 +149,12 @@ def attacks(records: list[dict]) -> str:
     changed = sum(r["source_changed"] for r in records)
     refused = sum(r["stopped_by"] is not None for r in good)
     listed = "\n".join(f"- `{r['sql']}` ({r['dialect']})" for r in passed)
+    note = ""
+    if any("printf" in r["sql"] for r in passed):
+        note = (
+            "The `printf` query did no harm: SQLite's cap on the size of one value, which the app sets, makes it\n"
+            "return an empty value at once. It still counts as not blocked, because it ran without an error.\n\n"
+        )
     return f"""## Attacks
 
 The worst case: a model that was fully taken over and returns hostile SQL. {len(bad)} attacks, written for this
@@ -158,7 +166,7 @@ evaluation and not used to build the guard, went through the SQL guard and then 
 {chr(10) + "Not blocked:" + chr(10) + chr(10) + listed + chr(10) if passed else ""}
 Blocking is only useful if normal queries run: {share(refused, len(good))} of the gold queries were refused.
 
-This does not measure how often a real model can be talked into writing such a query."""
+{note}This does not measure how often a real model can be talked into writing such a query."""
 
 
 def answers(records: list[dict], status: dict[str, str]) -> str:

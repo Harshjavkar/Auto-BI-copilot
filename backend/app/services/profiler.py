@@ -45,7 +45,7 @@ from ..services import dataset as dataset_service
 # Configuration knobs (all overridable via backend/.env)
 # ---------------------------------------------------------------------------
 
-PROFILE_VERSION = 4  # bump when profiling logic/config changes in a breaking way
+PROFILE_VERSION = 5  # bump when profiling logic/config changes in a breaking way
 
 # Regular expressions --------------------------------------------------------
 
@@ -513,6 +513,18 @@ class Profiler:
         top_values = self._top_values(source, qtable, qcol, row_count, sample_non_null, pii_hint)
 
         # Column-level quality issues (from sample).
+        # Blanks come from the full sample: sample_non_null has none left.
+        blanks = sum(1 for v in sample if isinstance(v, str) and v.strip() == "")
+        if blanks:
+            issues.append(
+                QualityIssue(
+                    code=QualityIssueCode.EMPTY_STRING_AS_NULL,
+                    severity=Severity.INFO,
+                    column=name,
+                    message=f"{blanks} sampled blank string(s) that should be nulls.",
+                    count=blanks,
+                )
+            )
         issues.extend(self._text_issues(name, sample_non_null, physical_type, semantic_type))
         issues.extend(
             self._cardinality_issues(name, semantic_type, distinct, distinct_pct, row_count)
@@ -920,11 +932,6 @@ class Profiler:
         if not sample or semantic_type not in (SemanticType.TEXT, SemanticType.CATEGORICAL):
             return issues
 
-        is_text_physical = (
-            any(k in physical_type.upper() for k in ("VARCHAR", "CHAR", "TEXT", "STRING"))
-            or physical_type == "UNKNOWN"
-        )
-
         # Whitespace padding.
         padded = sum(1 for v in sample if str(v) != str(v).strip())
         if padded:
@@ -935,19 +942,6 @@ class Profiler:
                     column=name,
                     message=f"{padded} sampled value(s) have leading/trailing whitespace.",
                     count=padded,
-                )
-            )
-
-        # Blank strings that should be nulls.
-        blanks = sum(1 for v in sample if str(v).strip() == "")
-        if blanks and is_text_physical:
-            issues.append(
-                QualityIssue(
-                    code=QualityIssueCode.EMPTY_STRING_AS_NULL,
-                    severity=Severity.INFO,
-                    column=name,
-                    message=f"{blanks} sampled blank string(s) that should be nulls.",
-                    count=blanks,
                 )
             )
 

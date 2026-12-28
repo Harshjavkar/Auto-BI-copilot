@@ -94,7 +94,7 @@ def main() -> int:
                 jobs[part] = [pool.submit(offline.run_attacks)]
                 continue
             run, first, count = {
-                "detection": (offline.run_detection, 1, DETECTION_TABLES),
+                "detection": (offline.run_detection, offline.FIRST_DIRTY_SEED, DETECTION_TABLES),
                 "insights": (offline.run_insights, offline.FIRST_INSIGHT_SEED, INSIGHT_TABLES),
             }[part]
             half = first + count // 2
