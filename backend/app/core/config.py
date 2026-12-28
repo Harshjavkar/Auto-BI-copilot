@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     # Nemotron / NVIDIA API (primary model)
     NVIDIA_API_KEY: Optional[SecretStr] = None
     NVIDIA_BASE_URL: str = "https://integrate.api.nvidia.com/v1"
-    NVIDIA_MODEL: str = "nvidia/nemotron-3-ultra-550b-a55b"
+    NVIDIA_MODEL: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 
     # Upload limits
     MAX_UPLOAD_MB: int = 50

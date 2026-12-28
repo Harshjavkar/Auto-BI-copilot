@@ -32,7 +32,7 @@ before any prompt. Prompts leave the machine when the provider is hosted.
 {"id": "uuid", "question": "Total revenue by category", "sql": "SELECT ... LIMIT 1000",
  "explanation": "Sums quantity * unit_price per category.", "explanation_flagged": false,
  "chart_spec": {"type": "bar", "x": "category", "y": "revenue"},
- "status": "answered", "error": null, "model": "nvidia/nemotron-3-ultra-550b-a55b",
+ "status": "answered", "error": null, "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
  "created_at": "2026-12-28T10:00:05Z"}
 ```
 `status` is `answered` or `failed`; for `failed`, `sql` may be null and `error` is `{code,message}`.
@@ -70,7 +70,7 @@ event: status
 data: {"stage":"received","attempt":0}
 
 event: status
-data: {"stage":"generating","attempt":1,"model":"nvidia/nemotron-3-ultra-550b-a55b"}
+data: {"stage":"generating","attempt":1,"model":"nvidia/nemotron-3.5-super-vl-120b-a12b"}
 
 event: status
 data: {"stage":"validating","attempt":1}
@@ -79,7 +79,7 @@ event: status
 data: {"stage":"executing","attempt":1}
 
 event: answer
-data: {"message_id":"...","sql":"SELECT category, SUM(quantity * unit_price) AS revenue FROM orders GROUP BY category LIMIT 1000","explanation":"Adds quantity times unit price for each category.","explanation_flagged":false,"chart_spec":{"type":"bar","x":"category","y":"revenue"},"result":{...},"model":"nvidia/nemotron-3-ultra-550b-a55b","attempts":1}
+data: {"message_id":"...","sql":"SELECT category, SUM(quantity * unit_price) AS revenue FROM orders GROUP BY category LIMIT 1000","explanation":"Adds quantity times unit price for each category.","explanation_flagged":false,"chart_spec":{"type":"bar","x":"category","y":"revenue"},"result":{...},"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","attempts":1}
 
 event: done
 data: {"message_id":"..."}

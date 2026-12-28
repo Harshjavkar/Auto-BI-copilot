@@ -1,6 +1,6 @@
 ﻿# Auto-BI Copilot
 
-Auto-BI Copilot is a local-only analytics tool: upload a CSV or SQLite database, ask questions in natural language, and get SQL-backed answers and charts. The backend uses FastAPI, DuckDB, Pydantic v2, SQLAlchemy, and pytest; the planned frontend will use Next.js, TypeScript, Tailwind, shadcn/ui, and Plotly. LLM features use NVIDIA Nemotron 3 Ultra through the OpenAI-compatible API, configured in `backend/.env` (never committed).
+Auto-BI Copilot is a local-only analytics tool: upload a CSV or SQLite database, ask questions in natural language, and get SQL-backed answers and charts. The backend uses FastAPI, DuckDB, Pydantic v2, SQLAlchemy, and pytest; the planned frontend will use Next.js, TypeScript, Tailwind, shadcn/ui, and Plotly. LLM features use NVIDIA Nemotron 3.5 Super (120B) through the OpenAI-compatible API, configured in `backend/.env` (never committed).
 
 ## Commands (PowerShell)
 

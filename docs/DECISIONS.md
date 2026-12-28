@@ -66,3 +66,7 @@
 ### Cleaning is strict about numbers
 - **Decision:** A column is converted only when every filled cell is clearly a number. `0042`, `1,5` and mixed currencies are left alone.
 - **Why:** Codes and European decimals would silently turn into wrong values.
+
+### The model is Nemotron 3.5 Super 120B, not Nemotron 3 Ultra
+- **Decision (user, 2026-12-28):** `nvidia/nemotron-3.5-super-vl-120b-a12b` is the default model and the one that is evaluated.
+- **Why:** The provider answers 404 "not found for account" for Ultra with the user's key. Super was the largest Nemotron that answered. Papers and docs must name Super.
