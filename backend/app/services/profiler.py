@@ -1251,12 +1251,22 @@ def _percentile(sorted_values: list[float], p: float) -> Optional[float]:
     return d0 + d1
 
 
-def _truncate(v, limit: int = _TOP_VALUE_LEN) -> str:
-    """Scrub inline emails / card numbers, then cap the length."""
-    # Slice first: the email pattern is quadratic on very long cells.
-    text = "" if v is None else str(v)[: limit * 8]
+def scrub_text(text: str) -> str:
+    """Replace inline PII (emails, card numbers) inside free text with ``[pii:<hint>]``.
+
+    Shared by every place that emits cell text: profile values, preview, prompt
+    samples, query results and engine error messages.
+    """
     text = _INLINE_EMAIL_RE.sub(f"[pii:{PiiHint.EMAIL.value}]", text)
     text = _INLINE_CARD_RE.sub(f"[pii:{PiiHint.CARD_LIKE.value}]", text)
+    return text
+
+
+def _truncate(v, limit: int = _TOP_VALUE_LEN) -> str:
+    """Scrub inline PII, then cap the length."""
+    # Slice first: bounds the scrubbing work on very long cells.
+    text = "" if v is None else str(v)[: limit * 8]
+    text = scrub_text(text)
     if len(text) > limit:
         text = text[: max(1, limit - 1)] + "\u2026"
     return text

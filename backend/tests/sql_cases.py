@@ -12,6 +12,18 @@ sample data in each listed dialect. ``dialects`` is ``"both"``, ``"duckdb"`` or
 
 from __future__ import annotations
 
+import contextlib
+import csv
+import importlib.util
+import io
+import sqlite3
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
 TABLE = "orders"
 COLUMNS = (
     "order_id",
@@ -328,3 +340,93 @@ VALID: list[tuple[str, str]] = [
     (S, "SELECT INSTR(customer_email, '@') AS at_pos FROM orders"),
     (S, "SELECT PRINTF('%05d', order_id) AS padded FROM orders"),
 ]
+
+
+# --------------------------------------------------------------------------- #
+# Sample data helpers (everything lives under a pytest tmp dir)
+# --------------------------------------------------------------------------- #
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def make_sample_csv(out: Path) -> Path:
+    """Run scripts/make_sample_data.py with its output redirected to ``out``."""
+    spec = importlib.util.spec_from_file_location(
+        "make_sample_data", _REPO_ROOT / "scripts" / "make_sample_data.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.OUT = out
+    with contextlib.redirect_stdout(io.StringIO()):
+        module.main()
+    return out
+
+
+def make_sample_sqlite(csv_path: Path, out: Path) -> Path:
+    """The same rows as the sample CSV, as a SQLite table ``orders``."""
+    with csv_path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    con = sqlite3.connect(out)
+    try:
+        con.execute(
+            "CREATE TABLE orders (order_id INTEGER, order_date TEXT, category TEXT, "
+            "region TEXT, amount_text REAL, quantity INTEGER, customer_email TEXT, notes TEXT)"
+        )
+        con.executemany(
+            "INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [tuple(r[c] if r[c] != "" else None for c in COLUMNS) for r in rows],
+        )
+        con.commit()
+    finally:
+        con.close()
+    return out
+
+
+@dataclass
+class Env:
+    settings: Any
+    client: Any
+    tmp: Path
+
+    def upload(self, filename: str, data: bytes) -> str:
+        r = self.client.post(
+            "/api/datasets", files={"file": (filename, data, "application/octet-stream")}
+        )
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    def tables(self, dataset_id: str) -> list[str]:
+        r = self.client.get(f"/api/datasets/{dataset_id}")
+        assert r.status_code == 200, r.text
+        return [t["name"] for t in r.json()["schema"]["tables"]]
+
+
+@contextlib.contextmanager
+def app_env(tmp: Path) -> Iterator[Env]:
+    """A real app over a temp DATA_DIR; restores global settings afterwards."""
+    from app.core import config as config_module
+    from app.core import db as db_module
+    from app.core.config import Settings
+    from app.main import create_app
+    from fastapi.testclient import TestClient
+
+    original = config_module.get_settings
+    original.cache_clear()
+    settings = Settings(DATA_DIR=str(tmp / "data"))
+    mp = pytest.MonkeyPatch()
+    mp.setattr(config_module, "settings", settings, raising=False)
+    mp.setattr(config_module, "get_settings", lambda: settings, raising=False)
+    try:
+        db_module.reset_session_factory(settings)
+        app = create_app(settings)
+        app.dependency_overrides[original] = lambda: settings
+        with TestClient(app) as client:
+            yield Env(settings=settings, client=client, tmp=tmp)
+    finally:
+        mp.undo()
+
+
+def expand(cases: list[tuple[str, str]], dialect: str) -> list[str]:
+    """The SQL of every case that applies to ``dialect``."""
+    return [sql for d, sql in cases if d in (B, dialect)]
