@@ -63,6 +63,17 @@ class DatasetList(BaseModel):
     datasets: list[DatasetMetadata]
 
 
+class DatasetPreview(BaseModel):
+    """One page of rows. Cells are strings, truncated, with PII masked."""
+
+    table: str
+    columns: list[str]
+    rows: list[list[Optional[str]]]
+    row_count: int  # rows in this page, not in the table
+    limit: int
+    offset: int
+
+
 class DatasetUploadResponse(BaseModel):
     id: str
     display_name: str

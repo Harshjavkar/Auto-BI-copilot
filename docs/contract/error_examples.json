@@ -44,5 +44,41 @@
       }
     },
     "note": "Captured via real HTTP server started with MAX_UPLOAD_MB=1 for capture only; default configured limit is MAX_UPLOAD_MB=50 (50 MB)."
+  },
+  "422_malformed_id_delete": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Invalid dataset id 'not-a-uuid'."
+      }
+    }
+  },
+  "422_missing_table": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "query.table: Field required"
+      }
+    }
+  },
+  "422_unknown_table": {
+    "status": 422,
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Unknown table 'nope'."
+      }
+    }
+  },
+  "405_wrong_method": {
+    "status": 405,
+    "body": {
+      "error": {
+        "code": "method_not_allowed",
+        "message": "Method Not Allowed"
+      }
+    }
   }
 }

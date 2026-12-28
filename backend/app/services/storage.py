@@ -192,7 +192,11 @@ async def store_upload(upload_file: UploadFile, settings=None) -> StoredFile:
         # CSV: read whole file (already size-capped) and validate as text.
         with open(dest_path, "rb") as f:
             raw = f.read()
-        text = _decode_csv_bytes(raw)
+        try:
+            text = _decode_csv_bytes(raw)
+        except UploadError:
+            _remove_dir(storage_dir)
+            raise
         if not text.strip():
             _remove_dir(storage_dir)
             raise UploadError(

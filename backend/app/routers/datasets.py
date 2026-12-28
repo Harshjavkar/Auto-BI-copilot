@@ -18,6 +18,7 @@ from ..schemas import (  # noqa: E402
     DatasetDetail,
     DatasetList,
     DatasetMetadata,
+    DatasetPreview,
     DatasetProfile,
     DatasetSchema,
     DatasetUploadResponse,
@@ -80,7 +81,7 @@ async def upload_dataset(
             schema = dataset_service.inspect_csv(source_path, stored.display_name)
         else:
             schema = dataset_service.inspect_sqlite(source_path)
-    except UploadError:
+    except Exception:
         shutil.rmtree(stored.storage_dir, ignore_errors=True)
         raise
 
@@ -135,7 +136,12 @@ def list_datasets(
 ):
     from ..models import dataset as dataset_model
 
-    rows = db.query(dataset_model.Dataset).order_by(dataset_model.Dataset.created_at.desc()).all()
+    rows = (
+        db.query(dataset_model.Dataset)
+        .filter(dataset_model.Dataset.status == "ready")
+        .order_by(dataset_model.Dataset.created_at.desc())
+        .all()
+    )
     return DatasetList(
         datasets=[
             DatasetMetadata(
@@ -227,11 +233,7 @@ def delete_dataset(
     db: DbDep,
     settings: Settings = Depends(get_settings),
 ):
-    from ..models import dataset as dataset_model
-
-    row = db.get(dataset_model.Dataset, dataset_id)
-    if row is None or row.status != "ready":
-        raise NotFoundError("Dataset not found")
+    row = _get_dataset_or_404(dataset_id, db)
 
     storage_dir = os.path.join(settings.DATA_DIR, "datasets", dataset_id)
     shutil.rmtree(storage_dir, ignore_errors=True)
@@ -274,7 +276,7 @@ def refresh_profile(
     return Profiler(dataset_id, settings).profile(force=True)
 
 
-@router.get("/datasets/{dataset_id}/preview")
+@router.get("/datasets/{dataset_id}/preview", response_model=DatasetPreview)
 def preview_dataset(
     dataset_id: str,
     db: DbDep,

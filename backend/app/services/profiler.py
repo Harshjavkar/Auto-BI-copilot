@@ -45,7 +45,7 @@ from ..services import dataset as dataset_service
 # Configuration knobs (all overridable via backend/.env)
 # ---------------------------------------------------------------------------
 
-PROFILE_VERSION = 2  # bump when profiling logic/config changes in a breaking way
+PROFILE_VERSION = 3  # bump when profiling logic/config changes in a breaking way
 
 # Regular expressions --------------------------------------------------------
 
@@ -63,6 +63,10 @@ _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 # (handled in _pii_hint via name hint + relaxed threshold).
 _PHONE_RE = re.compile(r"^(?=(?:.*\d){7,15}$)(?=.*[- .()])[\+()]*[\d][\d\s().-]{5,20}\d$")
 _CARD_RE = re.compile(r"^\d{4}[\s\-]?\d{4}[\s\-]?\d{4}[\s\-]?\d{4}$")
+# Strict patterns scrubbed from every emitted value, even in columns that are not
+# PII overall (e.g. one email address in a free-text notes column).
+_INLINE_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_INLINE_CARD_RE = re.compile(r"(?<![\d.])\d{4}([ -]?)\d{4}\1\d{4}\1\d{4}(?!\d)")
 _NATIONAL_ID_RE = re.compile(r"^\d{3}[\s\-]?\d{2}[\s\-]?\d{4}$|^\d{9,15}$")
 _NAME_RE = re.compile(r"^[A-Za-z]+ [A-Za-z'.]+(?: [A-Za-z]+)?$")
 
@@ -467,10 +471,13 @@ class Profiler:
                 SemanticType.INTEGER,
                 SemanticType.FLOAT,
                 SemanticType.IDENTIFIER,
+                SemanticType.CONSTANT,
             )
             and sample_non_null
         ):
             pii_hint, pii_ratio = self._pii_hint(sample_non_null, name)
+        if pii_hint != PiiHint.NONE:
+            numeric_stats = None  # min/max would be real phone/card/ID numbers
 
         # Top values (masked when PII).
         top_values = self._top_values(source, qtable, qcol, row_count, sample_non_null, pii_hint)
@@ -556,11 +563,11 @@ class Profiler:
         return row.kind, os.path.join(storage_dir, source_name)
 
     def _open_csv(self, conn, path: str, table_name: str) -> _TableSource:
-        spath = path.replace("\\", "/")
         qtable = quote_ident(table_name)
-        conn.execute(
-            f"CREATE TABLE {qtable} AS SELECT * FROM read_csv_auto('{spath}', header=true)"
-        )
+        with dataset_service.utf8_csv(path) as (sql_path, _text):
+            conn.execute(
+                f"CREATE TABLE {qtable} AS SELECT * FROM {dataset_service.read_csv_sql(sql_path)}"
+            )
         return _TableSource(kind="csv", conn=conn)
 
     def _open_sqlite(self, path: str) -> _TableSource:
@@ -865,10 +872,7 @@ class Profiler:
             rows = []
         out: list[TopValue] = []
         for value, count in rows:
-            text = str(value)
-            if len(text) > _TOP_VALUE_LEN:
-                text = text[: _TOP_VALUE_LEN - 1] + "\u2026"
-            out.append(TopValue(value=text, count=int(count)))
+            out.append(TopValue(value=_truncate(value), count=int(count)))
         return out
 
     # ------------------------------------------------------------------ #
@@ -1248,7 +1252,11 @@ def _percentile(sorted_values: list[float], p: float) -> Optional[float]:
 
 
 def _truncate(v, limit: int = _TOP_VALUE_LEN) -> str:
-    text = "" if v is None else str(v)
+    """Scrub inline emails / card numbers, then cap the length."""
+    # Slice first: the email pattern is quadratic on very long cells.
+    text = "" if v is None else str(v)[: limit * 8]
+    text = _INLINE_EMAIL_RE.sub(f"[pii:{PiiHint.EMAIL.value}]", text)
+    text = _INLINE_CARD_RE.sub(f"[pii:{PiiHint.CARD_LIKE.value}]", text)
     if len(text) > limit:
         text = text[: max(1, limit - 1)] + "\u2026"
     return text
@@ -1285,7 +1293,9 @@ def preview_table(
     The table name is validated against the dataset's known tables (allowlist).
     Values are truncated to _VALUE_PREVIEW_LEN chars. The source is never
     modified (DuckDB in-memory for CSV; sqlite3 read-only for .db).
-    PII columns (from cached profile, if present) are masked.
+    PII columns are masked using the profile, which is computed first if there is
+    no fresh cached one. Columns the profile did not cover (column cap, timeout)
+    are masked as ``[pii:unchecked]`` rather than shown.
     """
     settings = settings or get_settings()
     # Resolve the display name (original filename) so table names match the
@@ -1314,38 +1324,37 @@ def preview_table(
         tables = {t["name"]: t for t in inspected["tables"]}
         if table not in tables:
             raise ValidationError(f"Unknown table '{table}'.")
+        profile = profiler.profile()
         columns = tables[table]["columns"]
         qtable = quote_ident(table)
-        col_exprs = ", ".join(quote_ident(c["name"]) for c in columns)
+        # The stored names can differ from the public, sanitized ones (blank or
+        # duplicate headers, symbols), so match the two by position.
+        live = profiler._live_columns(source, kind, qtable)
+        col_exprs = ", ".join(quote_ident(c["name"]) for c in live)
         sql = (
             f"SELECT {col_exprs} FROM {qtable} "
             f"LIMIT {max(0, int(limit))} OFFSET {max(0, int(offset))}"
         )
         rows = source.execute(sql).fetchall()
 
-        # Mask PII columns using cached profile when available (never compute here).
-        pii_by_col: dict[str, str] = {}
-        cached = profiler._load_cached()
-        if cached is not None:
-            for t in cached.tables:
-                if t.name == table:
-                    for col in t.columns:
-                        if col.pii_hint != PiiHint.NONE:
-                            pii_by_col[col.name] = col.pii_hint.value
+        hints = ["unchecked"] * len(columns)
+        for t in profile.tables:
+            if t.name == table:
+                for i, col in enumerate(t.columns[: len(columns)]):
+                    hints[i] = col.pii_hint.value
 
         out_rows = []
-        col_names = [c["name"] for c in columns]
         for row in rows:
             out_row = []
-            for name, v in zip(col_names, row, strict=False):
-                if name in pii_by_col:
-                    out_row.append(f"[pii:{pii_by_col[name]}]" if v is not None else None)
+            for hint, v in zip(hints, row, strict=True):
+                if v is not None and hint != PiiHint.NONE.value:
+                    out_row.append(f"[pii:{hint}]")
                 else:
                     out_row.append(_preview_cell(v))
             out_rows.append(out_row)
         return {
             "table": table,
-            "columns": col_names,
+            "columns": [c["name"] for c in columns],
             "rows": out_rows,
             "row_count": len(out_rows),
             "limit": int(limit),

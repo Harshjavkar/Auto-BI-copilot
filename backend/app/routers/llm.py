@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from ..core.config import Settings, get_settings
-from ..core.errors import LLMAuthError, LLMError
+from ..core.errors import AppError, LLMError
 from ..schemas import LLPingResponse
 from ..services import llm as llm_service
 
@@ -33,12 +33,10 @@ async def llm_ping(client: llm_service.NvidiaLLMClient = Depends(get_llm_client)
             temperature=0.0,
             max_tokens=10,
         )
-    except LLMAuthError:
+    except AppError:
         raise
-    except LLMError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:  # pragma: no cover - defensive
-        raise HTTPException(status_code=502, detail="LLM request failed") from exc
+        raise LLMError("LLM request failed") from exc
     latency_ms = (time.perf_counter() - start) * 1000.0
     return LLPingResponse(
         ok=True,

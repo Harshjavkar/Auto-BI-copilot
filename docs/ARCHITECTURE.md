@@ -15,11 +15,14 @@ Local-only FastAPI backend (`backend/app`) with SQLAlchemy registry (`data/app.d
 - `app/services/profiler.py`: deterministic profiling/quality engine (SQL aggregates + bounded samples), cached `profile.json`, PII masking, schema context builder.
 - `app/services/llm.py`: Nemotron/OpenAI-compatible client wrapper.
 
+- `frontend/`: Next.js UI. `lib/api.ts` is the only code that calls the backend; `lib/api-types.ts` is generated from `docs/contract/openapi.json`.
+- `verification/`: black-box API checks that start a real backend and import nothing from the app.
+
 ## Profiling / quality (Phase 2A)
 - Profile computed per dataset, cached in `DATA_DIR/datasets/<id>/profile.json`; regenerated on force or source change.
 - Read-only source access: DuckDB reads CSV; SQLite opened `file:...?mode=ro`.
 - Identifiers are quoted with `quote_ident` (double-quote escaping). Table names come from a shared sanitization function.
-- PII: column-level hint (`email/phone/card_like/national_id_like/name_like/none`). Raw PII values are never emitted in profile/top_values/duplicate samples/schema context/logs; previews mask PII columns when a cached profile marks them.
+- PII: column-level hint (`email/phone/card_like/national_id_like/name_like/none`). Raw PII values are never emitted in profile/top_values/duplicate samples/schema context/logs; previews compute the profile first if needed, then mask PII columns.
 - Limits: top values capped (3) and truncated (50 chars); preview cells truncated (50 chars); sampling for large tables/expensive stats.
 
 ### Quality score formula

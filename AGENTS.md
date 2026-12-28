@@ -5,7 +5,10 @@ Auto-BI Copilot is a local-only analytics tool: upload a CSV or SQLite database,
 ## Commands (PowerShell)
 
 - Run API: `cd backend; .venv\Scripts\python.exe -m uvicorn app.main:app --reload`
-- Full checks: `scripts\check.ps1`
+- Run UI: `cd frontend; npm run dev`, then open http://localhost:3000
+- Backend checks: `scripts\check.ps1`
+- Frontend checks: `cd frontend; npm run check`
+- Phase gate (everything, needs ports 3000 and 8000 free): `scripts\gate.ps1`
 - Live LLM test (manual only): `pytest -m live -s`
 
 ## Working rules
@@ -27,3 +30,4 @@ Auto-BI Copilot is a local-only analytics tool: upload a CSV or SQLite database,
 - `docs/PHASES.md`
 - `docs/DECISIONS.md`
 - `docs/ARCHITECTURE.md`
+- `docs/GUARDRAILS.md`

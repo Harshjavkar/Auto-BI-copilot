@@ -11,7 +11,9 @@ No stack traces or server filesystem paths ever leak into responses.
 from __future__ import annotations
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
 
 class AppError(Exception):
@@ -86,6 +88,24 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     )
 
 
+async def request_validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Render framework validation errors in the app's shape, without the input."""
+    problems = [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()]
+    return JSONResponse(
+        status_code=422, content=_error_payload("validation_error", "; ".join(problems))
+    )
+
+
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    """Render framework errors (unknown route, wrong method) in the app's shape."""
+    code = {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "http_error")
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=_error_payload(code, str(exc.detail)),
+        headers=exc.headers,
+    )
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Render unexpected errors without leaking stack traces or paths."""
     return JSONResponse(
@@ -97,4 +117,6 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 def install_error_handlers(app) -> None:
     """Register error handlers on a FastAPI application."""
     app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(RequestValidationError, request_validation_handler)
+    app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Optional
 
 import duckdb
@@ -50,50 +53,68 @@ def _original_header(text: str) -> list[str]:
     import csv
     import io
 
-    for row in csv.reader(io.StringIO(text)):
-        return row
-    return []
+    try:
+        # newline=None also accepts the bare CR line endings of old Mac files.
+        return next(csv.reader(io.StringIO(text, newline=None)), [])
+    except csv.Error:
+        return []
 
 
-def inspect_csv(path: str, display_name: str) -> dict:
-    """Return ``{"tables": [...]}`` for a CSV file."""
-    table_name = table_name_from_display(display_name)
-    import tempfile
+@contextmanager
+def utf8_csv(path: str) -> Iterator[tuple[str, str]]:
+    """Yield ``(sql_path, text)`` for a temporary UTF-8 copy of a CSV file.
 
-    # Normalize encoding to UTF-8 for DuckDB inspection (handles BOM / latin-1).
+    DuckDB only reads UTF-8, so inspection, profiling and preview must all go
+    through this to handle BOM / latin-1 uploads the same way.
+    """
     with open(path, "rb") as f:
-        raw = f.read()
-    text = _decode_text(raw)
-    raw_header = _original_header(text)
+        text = _decode_text(f.read())
     # newline="" preserves the source line endings; on Windows the default
     # translation would turn CRLF into CRCRLF and break CSV parsing.
     with tempfile.NamedTemporaryFile(
         "w", suffix=".csv", delete=False, encoding="utf-8", newline=""
     ) as tmp:
         tmp.write(text)
-        tmp_path = tmp.name
     try:
+        yield _duckdb_path(tmp.name), text
+    finally:
+        try:
+            os.remove(tmp.name)
+        except OSError:
+            pass
+
+
+def read_csv_sql(sql_path: str) -> str:
+    """The one way CSVs are read, so every endpoint sees the same columns and types.
+
+    ``sample_size=-1`` infers types from the whole file. With the default sample, a
+    stray value further down passes upload and then breaks profiling and preview.
+    """
+    return f"read_csv_auto('{sql_path}', header=true, sample_size=-1)"
+
+
+def inspect_csv(path: str, display_name: str) -> dict:
+    """Return ``{"tables": [...]}`` for a CSV file."""
+    table_name = table_name_from_display(display_name)
+    with utf8_csv(path) as (sql_path, text):
+        raw_header = _original_header(text)
         con = duckdb.connect(database=":memory:")
         try:
-            type_rows = con.execute(
-                f"DESCRIBE SELECT * FROM read_csv_auto('{_duckdb_path(tmp_path)}', header=true)"
-            ).fetchall()
+            type_rows = con.execute(f"DESCRIBE SELECT * FROM {read_csv_sql(sql_path)}").fetchall()
             # DuckDB DESCRIBE returns 6 fields per row; take name and type.
             columns = [{"name": str(row[0]), "data_type": str(row[1])} for row in type_rows]
             columns = _apply_column_names(
                 columns, raw_header=raw_header or [c["name"] for c in columns]
             )
-            count_row = con.execute(
-                f"SELECT count(*) FROM read_csv_auto('{_duckdb_path(tmp_path)}', header=true)"
-            ).fetchone()
+            count_row = con.execute(f"SELECT count(*) FROM {read_csv_sql(sql_path)}").fetchone()
             row_count = count_row[0] if count_row else 0
+        except duckdb.Error as exc:
+            # DuckDB's own message can quote cell values and paths; do not pass it on.
+            raise UploadError(
+                "parse_error", "The file could not be read as a CSV table.", status_code=422
+            ) from exc
         finally:
             con.close()
-    finally:
-        try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
 
     return {
         "tables": [

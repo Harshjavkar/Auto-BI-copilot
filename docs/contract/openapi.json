@@ -263,7 +263,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetPreview"
+                }
               }
             }
           },
@@ -563,6 +565,61 @@
           "status"
         ],
         "title": "DatasetMetadata"
+      },
+      "DatasetPreview": {
+        "properties": {
+          "table": {
+            "type": "string",
+            "title": "Table"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "table",
+          "columns",
+          "rows",
+          "row_count",
+          "limit",
+          "offset"
+        ],
+        "title": "DatasetPreview",
+        "description": "One page of rows. Cells are strings, truncated, with PII masked."
       },
       "DatasetProfile": {
         "properties": {

@@ -5,6 +5,7 @@ from .dataset import (  # noqa: F401
     DatasetDetail,
     DatasetList,
     DatasetMetadata,
+    DatasetPreview,
     DatasetSchema,
     DatasetUploadResponse,
     HealthResponse,

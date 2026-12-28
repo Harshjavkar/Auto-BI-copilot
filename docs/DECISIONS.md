@@ -10,3 +10,16 @@
 ### Identifier detection threshold
 - **Decision:** Restored identifier uniqueness threshold to 95% (`_IDENTIFIER_MIN_UNIQUE_PCT = 0.95`).
 - **Why:** The 90% threshold was not justified by evidence in-repo. 95% is conservative and reduces false positives where a mostly-unique non-key column (e.g. near-unique codes with some repeats) would be mislabeled as an identifier. Boundary tests were added at 89/90/94/96% uniqueness.
+
+### Preview masking fails closed
+- **Decision:** Preview computes the profile first when there is no fresh one. Columns it did not cover (column cap, timeout) are masked as `[pii:unchecked]`.
+- **Why:** Preview used to mask only if a profile was already cached, so the first preview returned raw emails.
+- **Tradeoff:** The first preview of a dataset pays for the profile. Refresh the profile to recover from a timeout.
+
+### Emails and card numbers are scrubbed from every emitted value
+- **Decision:** Besides column-level masking, any email or 16-digit card number inside a cell is replaced. Min/max stats are dropped for PII columns.
+- **Known gap:** Phone numbers, national IDs and names are only masked when most of the column looks like them, so a stray one in a notes column is shown.
+
+### CSV types are inferred from the whole file
+- **Decision:** `sample_size=-1`, through one shared reader (`read_csv_sql`).
+- **Why:** With DuckDB's default sample, a text value far down a numeric column passed upload and then crashed profile and preview.
