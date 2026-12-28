@@ -4,7 +4,11 @@ Continue from this file, `docs/PHASES.md` (the plan and step numbers), `docs/con
 `git log`. Replace old text; keep it short and correct.
 
 ## Now
-Phase 3 done (steps 1-3). Starting step 4 (Phase 4, Ask tab).
+Phase 4 done (steps 4-6). Phase 5 (steps 7-9): `docs/contract/phase5.md`, `backend/app/services/insights.py`.
+
+## Blocked: needs the user
+The key in `backend/.env` is not a valid NVIDIA key: the live ping (`pytest -m live -s`, 2026-12-28)
+returned 401 `llm_auth_error`. Steps 14 and 18 and the model part of 13 wait for a real key.
 
 ## Rules for this run
 - Main folder, branch `phase-3` only. No worktrees, no push, no merge to main, no PR.
@@ -16,6 +20,8 @@ Phase 3 done (steps 1-3). Starting step 4 (Phase 4, Ask tab).
 - Phases 1 and 2 (gate passed at `cc3e741`).
 - Step 0: plan in `docs/PHASES.md`.
 - Steps 1-3: `check.ps1` ALL CHECKS PASSED (886 unit tests), `verification/phase3` 173 passed, OpenAPI and TS types exported.
+
+- Steps 4-6: 30 component tests, 10 browser tests (fake model on port 8099) passed; backend 920 unit tests passed.
 
 ### Tests changed in Phase 3 (all test faults, contract was right or was clarified)
 - `test_truncated_when_more_rows_exist` (unit): `LIMIT 7` is no longer "truncated"; it contradicted the black-box G21 test.
@@ -31,7 +37,7 @@ None expected, except the stray `test_g28_g32_chat.py`.
 None known.
 
 ## Next action
-Step 4: `frontend/lib/chat.ts` (stream reader), `components/ask-tab.tsx`.
+Step 7: compute insights.
 
 ## Commands
 - Backend checks: `scripts\check.ps1`

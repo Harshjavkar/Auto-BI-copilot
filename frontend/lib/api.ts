@@ -9,7 +9,7 @@ export type DatasetPreview = Schemas["DatasetPreview"];
 export type UploadResponse = Schemas["DatasetUploadResponse"];
 export type QualityIssue = Schemas["QualityIssue"];
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 export class ApiError extends Error {
   constructor(

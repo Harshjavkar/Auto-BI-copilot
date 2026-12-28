@@ -15,9 +15,9 @@ guardrails (G33 onward) before building.
 - [x] 3. `scripts\export_openapi.ps1`, then `npm run types`. Repeat whenever the API changes.
 
 ## Phase 4 - Chat UI and charts
-- [ ] 4. "Ask" tab: sessions, streaming, stop, plain-word progress, explanation, chart, table, View SQL, truncated/masked/flagged states, message for every error code, history with "Ask again", privacy notice, default `schema_only`.
-- [ ] 5. Plotly bar, line, scatter, histogram, pie. Backend rules override the model. Lazy load, table always available, names and values escaped (G17 inside charts), nulls / one row / many categories / long labels / phone width.
-- [ ] 6. Component tests and one Playwright test (upload, question, chart) on a fake model. Tests never call the real provider.
+- [x] 4. "Ask" tab: sessions, streaming, stop, plain-word progress, explanation, chart, table, View SQL, truncated/masked/flagged states, message for every error code, history with "Ask again", privacy notice, default `schema_only`.
+- [x] 5. Plotly bar, line, scatter, histogram, pie. Backend rules override the model. Lazy load, table always available, names and values escaped (G17 inside charts), nulls / one row / many categories / long labels / phone width.
+- [x] 6. Component tests and one Playwright test (upload, question, chart) on a fake model. Tests never call the real provider.
 
 ## Phase 5 - Auto-insights
 - [ ] 7. Fixed code computes trends, outliers (IQR, z-score), correlations, top contributors, missing-data patterns. Time and column limits. No PII columns.

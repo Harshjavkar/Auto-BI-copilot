@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AskTab } from "@/components/ask-tab";
 import { PreviewTab } from "@/components/preview-tab";
 import { QualityPanel } from "@/components/quality-panel";
 import { SchemaTab } from "@/components/schema-tab";
@@ -58,6 +59,7 @@ export function DatasetView({ dataset }: { dataset: Dataset }) {
               <TabsList>
                 <TabsTrigger value="schema">Schema</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
+                <TabsTrigger value="ask">Ask</TabsTrigger>
               </TabsList>
               <TabsContent value="schema">
                 <SchemaTab
@@ -72,6 +74,10 @@ export function DatasetView({ dataset }: { dataset: Dataset }) {
                   table={table.name}
                   rowCount={table.row_count}
                 />
+              </TabsContent>
+              {/* Kept mounted so answers survive a look at another tab. */}
+              <TabsContent value="ask" keepMounted>
+                <AskTab datasetId={dataset.id} />
               </TabsContent>
             </Tabs>
           </>

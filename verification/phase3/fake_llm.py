@@ -107,7 +107,7 @@ DEFAULT = answer("SELECT 1 AS one", "Returns one.")
 
 
 class FakeLLM:
-    def __init__(self, name: str):
+    def __init__(self, name: str, port: int = 0):
         self.name = name
         self.calls: list[Call] = []
         self.other: list[Call] = []  # requests to any other path
@@ -117,7 +117,7 @@ class FakeLLM:
         self._then: Reply = DEFAULT
         self._fn: Callable[[Call], Reply] | None = None
         with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
+            s.bind(("127.0.0.1", port))
             self.port = s.getsockname()[1]
         self.httpd = ThreadingHTTPServer(("127.0.0.1", self.port), _handler(self))
         self.httpd.daemon_threads = True

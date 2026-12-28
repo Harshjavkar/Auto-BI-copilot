@@ -23,7 +23,7 @@ from typing import Optional
 import duckdb
 
 from ..core.config import get_settings
-from ..core.errors import AppError, ValidationError
+from ..core.errors import AppError, NotFoundError, ValidationError
 from ..schemas.profile import (
     ColumnProfile,
     DatasetProfile,
@@ -1165,9 +1165,11 @@ class Profiler:
     def _persist(self, profile: DatasetProfile) -> None:
         """Atomic write (temp file + rename) so concurrent writers cannot corrupt."""
         path = self._profile_path()
-        directory = os.path.dirname(path)
-        os.makedirs(directory, exist_ok=True)
-        mtime, size = self._source_signature()
+        try:
+            mtime, size = self._source_signature()
+        except FileNotFoundError:
+            # Deleted while it was being profiled: do not recreate its folder.
+            raise NotFoundError("Dataset not found") from None
         payload = profile.model_dump(mode="json")
         payload["source_mtime"] = mtime
         payload["source_size"] = size

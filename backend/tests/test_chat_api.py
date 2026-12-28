@@ -476,3 +476,21 @@ def test_deleting_a_dataset_removes_its_stored_questions(h):
         assert [m.session_id for m in db.query(ChatMessage)] == [kept]
     finally:
         db.close()
+
+
+def test_dataset_deleted_while_it_is_profiled_is_a_clean_404(h, monkeypatch):
+    from pathlib import Path
+
+    from app.services.profiler import Profiler
+
+    ds = h.upload()
+    compute = Profiler._compute
+
+    def compute_then_delete(self):
+        profile = compute(self)
+        assert h.c.delete(f"/api/datasets/{ds}").status_code == 204
+        return profile
+
+    monkeypatch.setattr(Profiler, "_compute", compute_then_delete)
+    assert_error(h.c.get(f"/api/datasets/{ds}/profile"), 404, "not_found")
+    assert not (Path(h.settings.DATA_DIR) / "datasets" / ds).exists()
