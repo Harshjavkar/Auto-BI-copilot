@@ -462,6 +462,22 @@ def strip_reasoning(text: str) -> str:
     return text.strip()
 
 
+def strip_think_blocks(text: str) -> str:
+    """Remove ``<think>`` blocks (closed or not) without touching anything else.
+
+    Unlike :func:`strip_reasoning` it does not collapse whitespace, so SQL string
+    literals inside the JSON answer survive unchanged.
+    """
+    if not text:
+        return ""
+    return _UNCLOSED_THINK_RE.sub("", _THINK_RE.sub("", text)).strip()
+
+
+def extract_first_json_object(text: str) -> Optional[str]:
+    """Public name for the first-balanced-JSON-object extractor."""
+    return _extract_first_json_object(text)
+
+
 def _extract_first_json_object(text: str) -> Optional[str]:
     """Extract the first balanced JSON object from ``text``.
 
