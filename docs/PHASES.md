@@ -6,7 +6,7 @@ Order of work, agreed 2026-12-28. Do the steps in order; if one is blocked, reco
 guardrails (G33 onward) before building.
 
 - [x] Phase 1 - Upload + LLM core: dataset upload/registry (CSV/SQLite), schema inspection, safe storage, Nemotron OpenAI-compatible client, health/LLM endpoints, tests.
-- [x] Phase 2 - Profiling, quality engine, Next.js frontend, `scripts/gate.ps1` for G1-G17. NOT DONE: live Nemotron ping (needs a real `NVIDIA_API_KEY` in `backend/.env`).
+- [x] Phase 2 - Profiling, quality engine, Next.js frontend, `scripts/gate.ps1` for G1-G17. Live ping passed on 2026-12-28 with Nemotron 3.5 Super.
 - [x] Step 0 - Save this plan in the repo.
 
 ## Phase 3 - Chat backend
@@ -30,14 +30,14 @@ guardrails (G33 onward) before building.
 
 ## Phase 7 - Evaluation for the paper (needs a real key; never invent a result; fake-model runs are not results)
 - [x] 12. 30 fixed questions over 2-3 datasets with checked gold SQL. No prompt tuning on them.
-- [ ] 13. One command reruns all and saves raw results with date, model, settings: SQL execution accuracy, latency, retry rate, missing/duplicate detection P/R, insight accuracy, attacks blocked. PARTLY DONE: detection, insights and attacks measured; the model parts need a valid key.
-- [ ] 14. Baseline, then one change at a time: thinking off, sample rows on, one attempt instead of three. NOT DONE: the key in `backend/.env` is rejected (401).
-- [ ] 15. `docs/EVALUATION.md`, every number traced to a run. PARTLY DONE: written from run `20261228-135001`; no model numbers.
+- [x] 13. One command reruns all and saves raw results with date, model, settings: SQL execution accuracy, latency, retry rate, missing/duplicate detection P/R, insight accuracy, attacks blocked. Run `20261228-150441`.
+- [x] 14. Baseline, then one change at a time: thinking off, sample rows on, one attempt instead of three. All four setups in one run.
+- [x] 15. `docs/EVALUATION.md`, every number traced to a run. From run `20261228-150441`.
 
 ## Phase 8 - Hardening and delivery
 - [x] 16. All new checks in `scripts\gate.ps1`; run the full gate.
 - [x] 17. Prompt-injection tests, pip/npm audits, secrets scan of git history, large-file timing, keyboard and label checks.
-- [ ] 18. Live check with a real key: `pytest -m live -s`, 5 questions on `data/samples/orders.csv`, 2 on SQLite, answers compared with own SQL. NOT DONE: the live ping returned 401 `llm_auth_error`.
+- [x] 18. Live check with a real key: `pytest -m live -s`, 5 questions on `data/samples/orders.csv`, 2 on SQLite, answers compared with own SQL. 7 of 7 answers matched.
 - [x] 19. Full browser walk-through as a new user; fix what is broken.
 - [x] 20. `scripts\start.ps1`, `README.md`; prove from a fresh clone.
 - [x] 21. `docs/PAPER_MAPPING.md`.

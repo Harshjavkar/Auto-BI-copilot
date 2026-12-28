@@ -1,0 +1,75 @@
+{
+  "started": "2026-12-28T15:04:41+00:00",
+  "commit": "3b72771f7348093111637a975e0c5005f060dedb",
+  "uncommitted_changes": false,
+  "python": "3.12.6",
+  "system": "Windows-11-10.0.26300-SP0",
+  "packages": {
+    "duckdb": "2.0.1",
+    "sqlglot": "30.41.0",
+    "numpy": "2.5.5",
+    "openai": "3.76.1"
+  },
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "provider": "https://integrate.api.nvidia.com/v1",
+  "settings": {
+    "NVIDIA_BASE_URL": "https://integrate.api.nvidia.com/v1",
+    "NVIDIA_MODEL": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "MAX_UPLOAD_MB": 50,
+    "MAX_ROWS": 2000000,
+    "MAX_COLUMNS": 500,
+    "PROFILE_SAMPLE_ROWS": 500000,
+    "PROFILE_TIMEOUT_SECONDS": 30.0,
+    "PROFILE_MAX_COLUMNS": 200,
+    "LLM_THINKING": true,
+    "LLM_TEMPERATURE": 0.1,
+    "LLM_MAX_TOKENS": 16384,
+    "LLM_TIMEOUT_SECONDS": 60.0,
+    "LLM_SDK_MAX_RETRIES": 1,
+    "LLM_COOLDOWN_SECONDS": 60.0,
+    "CHAT_MAX_ROWS": 1000,
+    "QUERY_TIMEOUT_SECONDS": 10.0,
+    "QUERY_MEMORY_LIMIT_MB": 512,
+    "CHAT_RATE_LIMIT_PER_MINUTE": 10,
+    "CHAT_QUESTION_MAX_CHARS": 1000,
+    "CHAT_TOTAL_TIMEOUT_SECONDS": 120.0,
+    "LLM_MAX_VALIDATION_ATTEMPTS": 3,
+    "LLM_MAX_CALLS_PER_QUESTION": 6,
+    "PRIVACY_MODE": "schema_only",
+    "SAMPLE_ROWS_MAX": 10,
+    "INSIGHTS_MAX_ROWS": 100000,
+    "INSIGHTS_MAX_COLUMNS": 30,
+    "INSIGHTS_TIMEOUT_SECONDS": 30.0
+  },
+  "setups": {
+    "baseline": {
+      "env": {},
+      "privacy_mode": "schema_only"
+    },
+    "thinking_off": {
+      "env": {
+        "LLM_THINKING": "false"
+      },
+      "privacy_mode": "schema_only"
+    },
+    "samples_on": {
+      "env": {},
+      "privacy_mode": "schema_plus_samples"
+    },
+    "one_attempt": {
+      "env": {
+        "LLM_MAX_VALIDATION_ATTEMPTS": "1"
+      },
+      "privacy_mode": "schema_only"
+    }
+  },
+  "status": {
+    "detection": "done",
+    "insights": "done",
+    "attacks": "done",
+    "sql:baseline": "done",
+    "sql:thinking_off": "done",
+    "sql:samples_on": "done",
+    "sql:one_attempt": "done"
+  }
+}

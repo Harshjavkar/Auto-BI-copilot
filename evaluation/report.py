@@ -170,7 +170,7 @@ Blocking is only useful if normal queries run: {share(refused, len(good))} of th
 
 
 def answers(records: list[dict], status: dict[str, str]) -> str:
-    rows, reasons, bars = [], [], []
+    rows, reasons, bars, wrong = [], [], [], []
     for name in SETUPS:
         mine = [r for r in records if r["setup"] == name]
         state = status.get(f"sql:{name}", "NOT DONE: not run")
@@ -189,6 +189,11 @@ def answers(records: list[dict], status: dict[str, str]) -> str:
              f"{statistics.median(seconds):.1f} s / {seconds[math.ceil(0.95 * n) - 1]:.1f} s", share(retried, n)]
         )
         bars.append([SETUP_TEXT[name], round(strict / n * 100, 1)])
+        for r in measured:
+            if not r["strict"]:
+                why = f"no answer, error `{r['error']}`" if r["error"] else (
+                    "right, but with extra columns" if r["contained"] else "different rows")
+                wrong.append(f"- {SETUP_TEXT[name]}, question {r['id']}: {why}")
     text = f"""## Questions answered by the model
 
 30 fixed questions over three datasets (CSV, a SQLite file with three tables, CSV), each in its own chat.
@@ -200,6 +205,8 @@ right when it has the same rows as the gold answer; see `evaluation/compare.py` 
     if bars:
         text += "\n" + chart("accuracy", "setup", "right answers, %", bars) + "\n"
         text += "\nWith 30 questions the intervals are wide. Setups whose intervals overlap may not differ at all.\n"
+    if wrong:
+        text += "\nCounted as not right:\n\n" + "\n".join(wrong) + "\n"
     if reasons:
         text += "\nNOT DONE, so there is no number:\n\n" + "\n".join(reasons) + "\n"
     return text
@@ -207,6 +214,7 @@ right when it has the same rows as the gold answer; see `evaluation/compare.py` 
 
 def main() -> None:
     folder = Path(sys.argv[1]).resolve()
+    note = folder / "note.md"  # written by hand: what happened during this run
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     records = [json.loads(x) for x in (folder / "raw.jsonl").read_text(encoding="utf-8").splitlines()]
 
@@ -214,6 +222,8 @@ def main() -> None:
         return [r for r in records if r["part"] == name]
 
     sections = [answers(part("sql"), meta["status"])]
+    if note.exists():
+        sections.append("### What happened during this run\n\n" + note.read_text(encoding="utf-8"))
     for name, write in (("detection", detection), ("insights", insights), ("attacks", attacks)):
         sections.append(
             write(part(name)) if meta["status"].get(name) == "done"

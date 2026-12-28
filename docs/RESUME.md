@@ -4,16 +4,7 @@ Continue from this file, `docs/PHASES.md` (the plan and step numbers), `docs/con
 `git log`. Replace old text; keep it short and correct.
 
 ## Now
-Steps 0-12, 16, 17 and 19-23 are done. Steps 14 and 18 and the model parts of 13 and 15 wait for a key.
-
-## Blocked: needs the user
-The key in `backend/.env` is not a valid NVIDIA key: the live ping (2026-12-28) returned 401 `llm_auth_error`.
-With a valid key, in this order:
-1. `cd backend; .venv\Scripts\python.exe -m pytest -m live -s`
-2. `backend\.venv\Scripts\python.exe evaluation\run.py` (30 questions in 4 setups). After a provider limit, add `--resume evaluation/results/<folder>`.
-3. `backend\.venv\Scripts\python.exe evaluation\report.py evaluation/results/<folder>`
-4. Step 18: ask 5 questions on `orders.csv` and 2 on a SQLite file in the UI and compare each with your own SQL.
-5. Update `EVALUATION.md` (written by step 3), `PAPER_MAPPING.md` and `PHASES.md`.
+Steps 0-23 are done. What is not covered (Python queries, "N/A" as missing, real-world data) is in `PAPER_MAPPING.md`.
 
 ## Rules for this run
 - Main folder, branch `phase-3` only. No worktrees, no push, no merge to main, no PR.
@@ -35,6 +26,9 @@ With a valid key, in this order:
 - Step 17: audits clean, history scan clean for keys, 50 MB / 850,000 rows: upload 6.6 s, profile 6.0 s, query 1.5 s (was 9.6 s). Prompt injection: `verification/phase3` G23-G27, `test_g40_*`, held-out attacks.
 - Steps 19-20: a fresh clone in a temporary folder, set up from the README (120 s), started with `scripts\start.ps1` and walked through in a browser with a fake model, including a stopped backend.
 - Step 23: `test_cleaning.py` 31 passed.
+- Steps 13-15 with the model: run `evaluation/results/20261228-150441` (Nemotron 3.5 Super 120B; the account has no access to Ultra). See its `note.md`.
+- Step 18: `pytest -m live -s` 1 passed; 5 questions on `orders.csv` and 2 on a two-table SQLite file asked in the browser, all 7 equal to SQL written beforehand.
+- Bugs found on the way, both with regression tests: a full disk left a partial copy of a CSV in the temp folder; months were shown as `2025-01-01T00:00:00`.
 
 ### Tests changed (later phases)
 - `test_messy_dataset_expected_issues` comment in `test_profiling.py`: it said blanks are not detected; that was the bug. No assertion was changed.
@@ -55,7 +49,7 @@ None expected, except the stray `test_g28_g32_chat.py`.
 None known.
 
 ## Next action
-Put a valid key in `backend/.env`, then follow "Blocked" above.
+None planned. Keep a few GB free on C:, a full disk made runs fail twice.
 
 ## Commands
 - Backend checks: `scripts\check.ps1`

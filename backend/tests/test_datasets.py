@@ -441,3 +441,30 @@ def test_typed_copy_of_an_older_source_is_not_used(client, monkeypatch):
     with open(path, "wb") as f:
         f.write(b"a,b\n7,8\n")
     assert _rows(c, dataset_id)[0] == [["7", "8"]]
+
+
+def test_failed_temporary_copy_leaves_nothing_behind(tmp_path, monkeypatch):
+    """A full disk used to leave a partial copy of the user's data in the temp folder."""
+    import tempfile
+
+    from app.services.dataset import utf8_csv
+
+    source, temp = tmp_path / "source.csv", tmp_path / "temp"
+    source.write_text("a,b\n1,secret\n", encoding="utf-8")
+    temp.mkdir()
+    real = tempfile.NamedTemporaryFile
+
+    def full_disk(*args, **kwargs):
+        f = real(*args, dir=temp, **kwargs)
+
+        def write(text):
+            f.file.write(text[:6])
+            raise OSError(28, "No space left on device")
+
+        f.write = write
+        return f
+
+    monkeypatch.setattr(tempfile, "NamedTemporaryFile", full_disk)
+    with pytest.raises(OSError), utf8_csv(str(source)):
+        pass
+    assert list(temp.iterdir()) == []

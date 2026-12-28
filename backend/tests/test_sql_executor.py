@@ -182,6 +182,24 @@ def test_values_are_json_safe_duckdb(env):
     assert types["b"] == "BLOB"
 
 
+def test_midnight_only_timestamps_are_shown_as_dates(env):
+    """Months used to appear as 2025-01-01T00:00:00 in tables, charts and reports."""
+    r = _run(
+        env,
+        env.csv_id,
+        "SELECT CAST(a AS TIMESTAMP) AS month, CAST(b AS TIMESTAMP) AS seen FROM ("
+        "SELECT '2025-01-01' AS a, '2025-01-01' AS b "
+        "UNION ALL SELECT '2025-02-01', '2025-01-01 10:30:00' UNION ALL SELECT NULL, NULL"
+        ") AS v ORDER BY a",
+        Dialect.DUCKDB,
+    )
+    assert r.rows == [
+        ["2025-01-01", "2025-01-01T00:00:00"],
+        ["2025-02-01", "2025-01-01T10:30:00"],
+        [None, None],
+    ]
+
+
 def test_values_are_json_safe_sqlite(env):
     r = _run(
         env,

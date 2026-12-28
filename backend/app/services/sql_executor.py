@@ -277,7 +277,7 @@ def execute_query(
         con.close()
 
     truncated = query.capped and len(raw_rows) > limit
-    rows = [[json_safe(v) for v in row] for row in raw_rows[:limit]]
+    rows = [[json_safe(v) for v in row] for row in _whole_days(raw_rows[:limit])]
     if types is None:
         types = [_sqlite_type(rows, i) for i in range(len(names))]
     # G30: mask every output column traced to a PII (or unprofiled) source column.
@@ -361,6 +361,23 @@ def _sqlite_type(rows: list[list[Any]], index: int) -> str:
 # --------------------------------------------------------------------------- #
 # Values
 # --------------------------------------------------------------------------- #
+
+
+def _whole_days(rows: list) -> list:
+    """Timestamps become dates in columns that hold only midnights, such as date_trunc results."""
+    days = [
+        any(v is not None for v in column)
+        and all(
+            v is None or (isinstance(v, _dt.datetime) and v.time() == _dt.time.min and not v.tzinfo)
+            for v in column
+        )
+        for column in zip(*rows, strict=True)
+    ]
+    if not any(days):
+        return rows
+    return [
+        [v.date() if v and day else v for v, day in zip(row, days, strict=True)] for row in rows
+    ]
 
 
 def json_safe(v: Any) -> Any:

@@ -72,11 +72,13 @@ def utf8_csv(path: str) -> Iterator[tuple[str, str]]:
         text = _decode_text(f.read())
     # newline="" preserves the source line endings; on Windows the default
     # translation would turn CRLF into CRCRLF and break CSV parsing.
-    with tempfile.NamedTemporaryFile(
+    # The write is inside the try: on a full disk no part of the user's data may stay behind.
+    tmp = tempfile.NamedTemporaryFile(
         "w", suffix=".csv", delete=False, encoding="utf-8", newline=""
-    ) as tmp:
-        tmp.write(text)
+    )
     try:
+        with tmp:
+            tmp.write(text)
         yield _duckdb_path(tmp.name), text
     finally:
         try:
