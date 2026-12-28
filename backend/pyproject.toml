@@ -15,6 +15,7 @@ dependencies = [
     "numpy",
     "pandas",
     "sqlglot>=30",
+    "playwright",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +23,7 @@ dev = [
     "pytest",
     "pytest-asyncio",
     "httpx",
+    "pypdf",
     "ruff",
     "pyright",
 ]

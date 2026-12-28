@@ -72,3 +72,12 @@ G22's memory cap is set on the engine but has no black-box test (no query exceed
 | G38 | Insight computation is bounded: rows, columns, time | `test_g38_*` | NOT VERIFIED |
 | G39 | Model text with a number outside the computed stats, or the opposite direction, is rejected; template text is used instead | `test_g39_*` | NOT VERIFIED |
 | G40 | The model gets column names and aggregate numbers only, on request, never category values or cells | `test_g40_*` | NOT VERIFIED |
+
+## Phase 6 (reports)
+
+| # | Guardrail | Check | Status |
+|---|---|---|---|
+| G41 | A report and its exports hold only pinned items; snapshots are made by the server | `backend/tests/test_reports.py` `test_g41_*` | NOT VERIFIED |
+| G42 | PII is masked in snapshots, notes, titles and exports | `test_g42_*` | NOT VERIFIED |
+| G43 | All report content is escaped in HTML, SVG and Markdown | `test_g43_*` | NOT VERIFIED |
+| G44 | PDF rendering has no JavaScript, network or file access | `test_g44_*` | NOT VERIFIED |

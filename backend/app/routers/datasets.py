@@ -25,7 +25,7 @@ from ..schemas import (  # noqa: E402
     TableInfo,
 )
 from ..schemas.dataset import ProfileSummary
-from ..services import chat_sessions
+from ..services import chat_sessions, reports
 from ..services import dataset as dataset_service
 from ..services.profiler import (
     _PREVIEW_LIMIT_CAP,
@@ -248,6 +248,7 @@ def delete_dataset(
             pass
 
     chat_sessions.delete_for_dataset(db, dataset_id)
+    reports.delete_for_dataset(db, dataset_id)
     row.status = "deleted"
     db.add(row)
     db.commit()
