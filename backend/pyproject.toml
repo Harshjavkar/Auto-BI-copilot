@@ -13,6 +13,7 @@ dependencies = [
     "openai",
     "python-multipart",
     "pandas",
+    "sqlglot>=30",
 ]
 
 [project.optional-dependencies]
