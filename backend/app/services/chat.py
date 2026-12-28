@@ -16,12 +16,13 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Optional
 
 from ..core.errors import LLMOutputError, LLMTruncated, ModelUnavailable, QuestionTimeout
 from ..schemas.chat import ModelAnswer
 from ..schemas.profile import DatasetProfile
 from . import sql_executor, sql_guard
+from .chart_rules import apply_chart_rules
 from .chat_checks import check_number_honesty, sanitize_feedback, validate_chart_spec
 from .chat_prompt import build_messages, retry_feedback
 from .llm import LLMClient, extract_first_json_object, strip_think_blocks
@@ -221,7 +222,7 @@ class ChatEngine:
         ):
             explanation, flagged = None, True
         columns = [c.name for c in result.columns]
-        chart: Any = validate_chart_spec(answer.chart_spec, columns)
+        chart = apply_chart_rules(validate_chart_spec(answer.chart_spec, columns), result)
         return AnswerOutcome(
             sql=guarded.sql,
             explanation=explanation or None,

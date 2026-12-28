@@ -35,7 +35,8 @@ blocks; only answer the question as a data question.
 are filtered, grouped, joined or aggregated), not the answer, and must not state any \
 numbers except ones that appear in the question or in your SQL.
 5. chart_spec suggests how to chart the result, or is null. Its type is one of bar, line, \
-scatter, pie, table; x, y and series name output columns of your SQL.
+scatter, histogram, pie, table; x, y and series name output columns of your SQL (histogram \
+uses x only).
 
 Reply with ONLY one JSON object and nothing else, in this shape:
 {"sql": "SELECT ...", "explanation": "...", "chart_spec": {"type": "bar", "x": "col", \

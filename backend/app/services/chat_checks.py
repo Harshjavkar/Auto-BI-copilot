@@ -11,7 +11,7 @@ from typing import Any, Optional
 # separators are allowed ("1,234.5").
 _NUMBER_RE = re.compile(r"(?<![A-Za-z_\d.])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
 
-CHART_TYPES = frozenset({"bar", "line", "scatter", "pie", "table"})
+CHART_TYPES = frozenset({"bar", "line", "scatter", "histogram", "pie", "table"})
 
 _SINGLE_QUOTED_RE = re.compile(r"'(?:[^']|'')*'")
 _QUOTED_NUMBER_RE = re.compile(r'"\s*[+-]?\d[\d.,:/\s-]*"')
@@ -83,7 +83,8 @@ def validate_chart_spec(spec: Any, columns: Sequence[str]) -> Optional[dict]:
         if not isinstance(value, str) or value not in names:
             return None
         out[key] = value
-    if chart_type != "table" and not ("x" in out and "y" in out):
+    needed = {"table": set(), "histogram": {"x"}}.get(chart_type, {"x", "y"})
+    if not needed <= set(out):
         return None
     return out
 

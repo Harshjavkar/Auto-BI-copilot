@@ -31,7 +31,9 @@ class Server:
         self.process = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)],
             cwd=BACKEND,
-            env={**os.environ, "DATA_DIR": str(self.data), **env},
+            # A key in backend/.env must never be used by automated checks (G36).
+            env={**os.environ, "DATA_DIR": str(self.data), "NVIDIA_API_KEY": "",
+                 "NVIDIA_BASE_URL": "http://127.0.0.1:9/v1", "LLM_FALLBACKS": "[]", **env},
             stdout=self._out,
             stderr=subprocess.STDOUT,
         )

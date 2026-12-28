@@ -61,7 +61,8 @@ Never sent: partial JSON, model text, unvalidated SQL, prompt text.
 query's own smaller LIMIT did. Masked PII cells appear as `"[pii:<hint>]"`; their output names are listed in `masked_columns` (G30).
 
 `chart_spec` (validated; dropped to null if it names a column not in the result):
-`{"type": "bar" | "line" | "scatter" | "pie" | "table", "x": str?, "y": str?, "series": str?}`.
+`{"type": "bar" | "line" | "scatter" | "histogram" | "pie" | "table", "x": str?, "y": str?, "series": str?}`;
+the rules are in `phase4.md`.
 
 ### Example stream
 ```

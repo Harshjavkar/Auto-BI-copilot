@@ -54,3 +54,12 @@ G22's memory cap is set on the engine but has no black-box test (no query exceed
 | G30 | PII masked in query results, through aliases, expressions, CTEs and subqueries; untraceable columns masked | `test_g30_*` | VERIFIED |
 | G31 | Fallback only uses configured providers; privacy setting and PII masking identical on every fallback | `test_g31_*` | VERIFIED |
 | G32 | Failover is bounded: cooldown on failed models, no retry storm, clean error when all are exhausted | `test_g32_*` | VERIFIED |
+
+## Phase 4 (chat UI and charts)
+
+| # | Guardrail | Check | Status |
+|---|---|---|---|
+| G33 | Backend chart rules override the model: columns exist, y numeric, ordered x for lines, no masked columns | `backend/tests/test_chart_rules.py` | NOT VERIFIED |
+| G34 | Names and values in charts are plain text; no markup or link from data reaches the page | `frontend/tests/chart.test.tsx`, `ask.spec.ts` "G34" | NOT VERIFIED |
+| G35 | The UI says what goes to the model provider before a question is asked; default is `schema_only` | `frontend/tests/ask.test.tsx`, `ask.spec.ts` | NOT VERIFIED |
+| G36 | Automated tests never reach the real model provider, even with a key in `backend/.env` | `backend/tests/test_isolation.py`; env overrides in `verification/`, `frontend/playwright.config.ts` | NOT VERIFIED |
