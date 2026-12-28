@@ -47,7 +47,7 @@ class LLMError(AppError):
 class LLMAuthError(LLMError):
     """Raised on 401/403 authentication failures (never retried)."""
 
-    def __init__(self, message: str = "LLM authentication failed") -> None:
+    def __init__(self, message: str = "The language model provider rejected its API key.") -> None:
         AppError.__init__(self, "llm_auth_error", message, status_code=401)
 
 
@@ -56,6 +56,83 @@ class LLMOutputError(LLMError):
 
     def __init__(self, message: str = "LLM returned invalid output") -> None:
         AppError.__init__(self, "llm_output_error", message, status_code=502)
+
+
+class LLMTruncated(LLMError):
+    """The model stopped because it hit the token limit (finish_reason=length)."""
+
+    def __init__(self, message: str = "The model's answer was cut off before it finished.") -> None:
+        AppError.__init__(self, "llm_truncated", message, status_code=502)
+
+
+class LLMContentFiltered(LLMError):
+    """The provider filtered the model output (finish_reason=content_filter)."""
+
+    def __init__(self, message: str = "The model provider filtered the answer.") -> None:
+        AppError.__init__(self, "llm_content_filtered", message, status_code=502)
+
+
+class LLMProviderFailure(LLMError):
+    """One provider failed in a way that allows failover (G32). Never shown to users:
+    the client moves on to the next provider, or raises :class:`ModelUnavailable`."""
+
+    def __init__(self, code: str, message: str, status_code: int = 502) -> None:
+        AppError.__init__(self, code, message, status_code=status_code)
+
+
+class LLMQuotaExceeded(LLMProviderFailure):
+    def __init__(self) -> None:
+        super().__init__("llm_quota_exceeded", "The provider's quota or credits are used up.", 503)
+
+
+class LLMRateLimited(LLMProviderFailure):
+    def __init__(self) -> None:
+        super().__init__("llm_rate_limited", "The provider is rate limiting requests.", 503)
+
+
+class LLMServerError(LLMProviderFailure):
+    def __init__(self) -> None:
+        super().__init__("llm_server_error", "The provider returned a server error.", 502)
+
+
+class LLMTimeout(LLMProviderFailure):
+    def __init__(self) -> None:
+        super().__init__("llm_timeout", "The provider did not answer in time.", 504)
+
+
+class LLMUnusableResponse(LLMProviderFailure):
+    def __init__(self) -> None:
+        super().__init__("llm_unusable_response", "The provider returned an unusable answer.", 502)
+
+
+class ModelUnavailable(LLMError):
+    """Every configured model failed or is cooling down (G32)."""
+
+    def __init__(self) -> None:
+        AppError.__init__(
+            self,
+            "model_unavailable",
+            "No language model is available right now. Try again later.",
+            status_code=503,
+        )
+
+
+class RateLimited(AppError):
+    """Per-session chat rate limit hit; raised before any model call."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "rate_limited", "Too many questions in this session. Wait a minute.", status_code=429
+        )
+
+
+class QuestionTimeout(AppError):
+    """The whole question took longer than CHAT_TOTAL_TIMEOUT_SECONDS (G25)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "question_timeout", "Answering the question took too long.", status_code=504
+        )
 
 
 class UploadError(AppError):
