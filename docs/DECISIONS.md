@@ -40,3 +40,8 @@
 
 ### Deleting a dataset deletes its chat
 - **Decision:** Sessions and stored questions go with the dataset.
+
+### Product, place and category columns are not person names
+- **Decision:** The person-name check is skipped when the last word of the header (before an optional "name") is product, item, category, subcategory, brand, city, state, country, region, segment or department. All other checks still run on them. Every other header keeps the check.
+- **Why:** The check matches any two alphabetic words, so "Desk Lamp" and "New York" were masked everywhere. The evaluation's gold SQL showed it: two correct answers came back masked. Fixed before any model was measured.
+- **Tradeoff:** Person names stored under such a header (a `region` column that holds sales people) are no longer masked.

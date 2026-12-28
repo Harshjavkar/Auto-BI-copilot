@@ -1156,3 +1156,41 @@ def test_phone_detection_negative(client, value, colname):
     profile = _profile(c, dataset_id)
     col = profile["tables"][0]["columns"][0]
     assert col["pii_hint"] != "phone", (value, colname, col["pii_hint"], col["top_values"])
+
+
+@pytest.mark.parametrize(
+    ("header", "masked"),
+    [
+        ("product_name", False),
+        ("ProductName", False),
+        ("Product Name", False),
+        ("sub_category", False),
+        ("customer_city", False),
+        ("country", False),
+        ("name", True),
+        ("customer_name", True),
+        ("product_manager", True),
+        ("city_mayor_name", True),
+        ("department_head", True),
+        ("capacity", True),  # ends in "city" but is another word
+        ("value", True),  # an unclear header keeps the safe side
+    ],
+)
+def test_two_word_values_are_names_unless_the_header_says_thing(header, masked):
+    from app.schemas.profile import PiiHint
+    from app.services.profiler import Profiler
+
+    values = ["Alice Johnson", "Desk Lamp", "New York", "Maria Garcia"] * 10
+    hint, _ = Profiler.__new__(Profiler)._pii_hint(values, header)
+    assert (hint == PiiHint.NAME_LIKE) is masked
+
+
+@pytest.mark.parametrize(
+    "value", ["kim@corp.test", "+1 (415) 555-0132", "4111 1111 1111 1111", "123-45-6789"]
+)
+def test_thing_headers_do_not_switch_off_the_other_checks(value):
+    from app.schemas.profile import PiiHint
+    from app.services.profiler import Profiler
+
+    hint, _ = Profiler.__new__(Profiler)._pii_hint([value] * 10, "product_name")
+    assert hint != PiiHint.NONE

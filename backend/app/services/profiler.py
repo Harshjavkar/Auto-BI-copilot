@@ -45,7 +45,7 @@ from ..services import dataset as dataset_service
 # Configuration knobs (all overridable via backend/.env)
 # ---------------------------------------------------------------------------
 
-PROFILE_VERSION = 3  # bump when profiling logic/config changes in a breaking way
+PROFILE_VERSION = 4  # bump when profiling logic/config changes in a breaking way
 
 # Regular expressions --------------------------------------------------------
 
@@ -92,6 +92,13 @@ _INLINE_PHONE_RE = re.compile(
 )
 _NATIONAL_ID_RE = re.compile(r"^\d{3}[\s\-]?\d{2}[\s\-]?\d{4}$|^\d{9,15}$")
 _NAME_RE = re.compile(r"^[A-Za-z]+ [A-Za-z'.]+(?: [A-Za-z]+)?$")
+# "Desk Lamp" and "New York" look like person names. A header whose last word (before an
+# optional "name") is one of these holds things or places, so only the name check is
+# skipped for it. "product_manager" still ends in a person and stays masked.
+_THING_HEADER_RE = re.compile(
+    r"(?:^|[^a-z])(?:product|item|(?:sub)?category|brand|city|state|country|region|segment|"
+    r"department)(?:[^a-z]*name)?$"
+)
 
 _INTEGER_RE = re.compile(r"^[+-]?\d+$")
 _FLOAT_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
@@ -829,6 +836,9 @@ class Profiler:
         elif any(k in name_l for k in ("name", "firstname", "lastname", "full_name")):
             name_hint = PiiHint.NAME_LIKE
 
+        spaced = re.sub(r"(?<=[a-z])(?=[A-Z])", "_", name).lower()  # ProductName
+        is_thing = _THING_HEADER_RE.search(spaced) is not None
+
         best_hint = PiiHint.NONE
         best_ratio = 0.0
         for hint, rx in (
@@ -838,6 +848,8 @@ class Profiler:
             (PiiHint.NATIONAL_ID_LIKE, _NATIONAL_ID_RE),
             (PiiHint.NAME_LIKE, _NAME_RE),
         ):
+            if hint == PiiHint.NAME_LIKE and is_thing:
+                continue
             matches = sum(1 for v in candidates if rx.match(str(v).strip()))
             ratio = matches / len(candidates)
             if ratio > best_ratio:
