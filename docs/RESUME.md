@@ -17,11 +17,11 @@ Stage 1 - agents A and B resumed in the MAIN folder on branch phase-3 (single wo
 
 ## IN PROGRESS
 - A: M2 executor, M3 result masking. B: M2 question-to-SQL, M3 SSE chat/sessions.
-- A (SQL guard/executor/masking), B (Nemotron client + chat), C (black-box verifier). Each keeps `docs/resume/agent-<x>.md` in its worktree; read those to resume an agent.
+- A (SQL guard/executor/masking), B (Nemotron client + chat), C (black-box verifier). Each keeps `docs/resume/agent-<x>.md` (in the main folder); read those to resume an agent.
 - Deviation (time): A and B run M1-M3 back to back with a commit per milestone; C and D check the merged result in Stage 2, with up to 3 fix rounds.
 
 ## NEXT
-- Stage 2: merge phase-3-a and phase-3-b into phase-3, run C's `verification/phase3` suite and D's review on the merge, fix rounds, extend gate.ps1, live test (only if a key is set), docs.
+- Stage 2: when A and B report done, run C's `verification/phase3` suite and D's review on the merge, fix rounds, extend gate.ps1, live test (only if a key is set), docs.
 
 ## Workspace
 Everything runs in the main folder `C:\Users\HARSH\Desktop\Auto-BI copilot` on branch `phase-3`. No worktrees. A and B own disjoint files, stage only their own paths, never `git add -A`.
