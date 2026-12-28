@@ -1,43 +1,37 @@
-# RESUME (Phase 3)
+# RESUME
 
-A replacement model must be able to continue from this file, `docs/contract/phase3.md`
-and `git log` alone. Update after every task and milestone.
+Continue from this file, `docs/PHASES.md` (the plan and step numbers), `docs/contract/` and
+`git log`. Replace old text; keep it short and correct.
 
-## Current stage and milestone
-Stage 1 - agents A and B resumed in the MAIN folder on branch phase-3 (single workspace, user's preference). C finished.
+## Now
+Step 1 (Phase 3): reviewing uncommitted chat routes, sessions, rate limit, result masking.
 
-## DONE
-- Phase 2 committed on branch `phase-2` (`cc3e741`); `scripts\gate.ps1` passed (Backend, Black-box G1-G16, Frontend, Browser G17).
-- Branch `phase-3` created from `phase-2`.
-- Stage 0 committed: `4037b01` (contract, interfaces + stubs, G18-G32 rows, RESUME), `6a3d031` (contract: prompt delimiters, model JSON shape). Worktrees a/b/c created with their own py3.12 venvs.
+## Rules for this run
+- Main folder, branch `phase-3` only. No worktrees, no push, no merge to main, no PR.
+- Commit after each step; stage only changed paths, never `git add -A`. `wip:` prefix if broken.
+- Never print `backend/.env`. At most 3 fix rounds per phase, then record what is left.
+- `test_g28_g32_chat.py` in the repo root is a stray empty file: leave it uncommitted.
 
-- C finished: `verification/phase3` black-box suite, 173 tests (`5792e23`); ambiguities A1-A16 in `docs/handoff/phase3-agent-c.md`.
-- A M1 guard done (`e4cc679`). B M1 client hardening done (`0932dde`).
-- 2026-12-28: worktrees removed; WIP of A and B committed (`c758d3d`, `40471fb`) and merged; egg-info untracked (`d7eba00`). check.ps1 after merge: 605 passed, 148 errors (A's unfinished test_sql_executor.py).
+## Done, with evidence
+- Phases 1 and 2 (gate passed at `cc3e741`).
+- Step 0: plan in `docs/PHASES.md`.
 
-## IN PROGRESS
-- A: M2 executor, M3 result masking. B: M2 question-to-SQL, M3 SSE chat/sessions.
-- A (SQL guard/executor/masking), B (Nemotron client + chat), C (black-box verifier). Each keeps `docs/resume/agent-<x>.md` (in the main folder); read those to resume an agent.
-- Deviation (time): A and B run M1-M3 back to back with a commit per milestone; C and D check the merged result in Stage 2, with up to 3 fix rounds.
+## Uncommitted work (do not discard)
+Chat routes, sessions, rate limit, result masking and tests; plotly in `frontend/package.json`.
 
-## NEXT
-- Stage 2: when A and B report done, run C's `verification/phase3` suite and D's review on the merge, fix rounds, extend gate.ps1, live test (only if a key is set), docs.
+## Failing tests
+`verification/phase3` baseline 2026-12-28: 155 passed, 18 failed (grouping in step 2).
 
-## Workspace
-Everything runs in the main folder `C:\Users\HARSH\Desktop\Auto-BI copilot` on branch `phase-3`. No worktrees. A and B own disjoint files, stage only their own paths, never `git add -A`.
-Agent branches (kept for history): `phase-3-a` (`c758d3d`), `phase-3-b` (`40471fb`), `phase-3-c` (`5792e23`), all merged into `phase-3` (`d1b9c4c`).
+## Next action
+Finish step 1, then step 2.
 
-## Commands to re-run tests
-- Backend checks: `scripts\check.ps1` (from a worktree root)
-- Unit tests only: `cd backend; .venv\Scripts\python.exe -m pytest -m "not live" -q`
+## Commands
+- Backend checks: `scripts\check.ps1`
 - Phase 3 black-box: `cd verification; ..\backend\.venv\Scripts\python.exe -m pytest -q phase3`
-- Everything: `scripts\gate.ps1`
-
-## Agent milestone log
-| Time | Agent | Milestone | Commit | Result |
-|---|---|---|---|---|
+- Frontend: `cd frontend; npm run check`; browser tests `npm run e2e`
+- Everything: `scripts\gate.ps1` (ports 3000 and 8000 free)
 
 ## Model-switch log
-| Time | Agent | Old model | New model | Reason |
+| Time | Task | Old model | New model | Reason |
 |---|---|---|---|---|
-| - | - | - | - | none so far |
+| 2026-12-28 15:15 | whole run | earlier agents A/B/C | Claude Opus 5.6 | new session |
