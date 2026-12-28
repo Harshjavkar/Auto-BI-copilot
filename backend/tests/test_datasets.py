@@ -383,3 +383,61 @@ def test_guardrail_10_error_responses_no_paths_or_traces(client):
     assert settings.DATA_DIR not in body
     assert "Traceback" not in body
     assert "C:\\" not in body and "/Users/" not in body
+
+
+def _rows(client, dataset_id, limit=200):
+    preview = client.get(f"/api/datasets/{dataset_id}/preview?table=big&limit={limit}")
+    detail = client.get(f"/api/datasets/{dataset_id}")
+    assert preview.status_code == detail.status_code == 200
+    return preview.json()["rows"], detail.json()["schema"]
+
+
+def test_typed_copy_gives_the_same_table_and_goes_with_the_dataset(client, monkeypatch):
+    """Large CSVs are read from a typed copy after the first profile: same names, types, order."""
+    from app.services import dataset as dataset_service
+
+    c, settings, _ = client
+    header = 'id,day,"odd ""name""",mixed,flag,,id'
+    rows = [
+        f'{i},{i % 28 + 1:02d}/0{i % 9 + 1}/2024,"Größe {i}",{i},true,,{i}.5' for i in range(300)
+    ]
+    rows[299] = '299,28/03/2024,"last",text at the end,false,,1'  # decides the type of "mixed"
+    content = "\n".join([header, *rows]).encode("latin-1")
+
+    def upload():
+        r = c.post("/api/datasets", files={"file": ("big.csv", content)})
+        assert r.status_code == 201, r.text
+        folder = os.path.join(settings.DATA_DIR, "datasets", r.json()["id"])
+        return r.json()["id"], folder
+
+    plain_id, plain_folder = upload()
+    expected = _rows(c, plain_id)
+    assert not [f for f in os.listdir(plain_folder) if f.startswith("typed")]  # small file
+
+    monkeypatch.setattr(dataset_service, "TYPED_COPY_MIN_BYTES", 1)
+    dataset_id, folder = upload()
+    first = _rows(c, dataset_id)
+    assert [f.split(".")[-1] for f in os.listdir(folder) if f.startswith("typed")] == ["parquet"]
+    monkeypatch.setattr(
+        dataset_service, "read_csv_sql", lambda p: pytest.fail("read the CSV again")
+    )
+    second = _rows(c, dataset_id)
+    assert first == expected and second == expected
+    with open(os.path.join(folder, "source.csv"), "rb") as f:
+        assert f.read() == content  # G14
+    assert c.delete(f"/api/datasets/{dataset_id}").status_code == 204
+    assert not os.path.exists(folder)
+
+
+def test_typed_copy_of_an_older_source_is_not_used(client, monkeypatch):
+    from app.services import dataset as dataset_service
+
+    c, settings, _ = client
+    monkeypatch.setattr(dataset_service, "TYPED_COPY_MIN_BYTES", 1)
+    r = c.post("/api/datasets", files={"file": ("big.csv", b"a,b\n1,2\n3,4\n")})
+    dataset_id = r.json()["id"]
+    assert _rows(c, dataset_id)[0] == [["1", "2"], ["3", "4"]]
+    path = os.path.join(settings.DATA_DIR, "datasets", dataset_id, "source.csv")
+    with open(path, "wb") as f:
+        f.write(b"a,b\n7,8\n")
+    assert _rows(c, dataset_id)[0] == [["7", "8"]]

@@ -148,8 +148,7 @@ def _connect_duckdb(ds: DatasetSource, memory_limit_mb: int) -> duckdb.DuckDBPyC
     try:
         table = ds.tables[0]
         clean = [c["name"] for c in table["columns"]]
-        with dataset_service.utf8_csv(ds.path) as (sql_path, _text):
-            source = dataset_service.read_csv_sql(sql_path)
+        with dataset_service.csv_source(ds.path) as source:
             stored = [str(r[0]) for r in con.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()]
             if len(stored) != len(clean):
                 raise QueryError("The dataset could not be loaded for querying.")

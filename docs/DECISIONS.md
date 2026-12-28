@@ -45,3 +45,12 @@
 - **Decision:** The person-name check is skipped when the last word of the header (before an optional "name") is product, item, category, subcategory, brand, city, state, country, region, segment or department. All other checks still run on them. Every other header keeps the check.
 - **Why:** The check matches any two alphabetic words, so "Desk Lamp" and "New York" were masked everywhere. The evaluation's gold SQL showed it: two correct answers came back masked. Fixed before any model was measured.
 - **Tradeoff:** Person names stored under such a header (a `region` column that holds sales people) are no longer masked.
+
+### Large CSVs keep a typed copy next to the source
+- **Decision:** After the first full read of a CSV of 1 MB or more, the typed table is kept as Parquet in the dataset's folder. Profile, preview, insights and queries read it. Its name holds the source's size and time, so a copy is never stale; it is only used when names and types survive unchanged; deleting the dataset deletes it.
+- **Why:** Types are inferred from the whole file, on every query. With 850,000 rows (50 MB) a simple query took 9.6 s of the 10 s limit; it now takes 1.5 s. Inferring from a sample would be faster but can read 03/04/2024 the wrong way round.
+- **Tradeoff:** A second copy of the user's data on the same disk, in the same folder.
+
+### Model evaluation uses one provider and no fallback
+- **Decision:** `evaluation/run.py` clears `LLM_FALLBACKS`. Provider outages are asked again, up to twice, and are never counted as wrong answers.
+- **Why:** Otherwise a fallback's answer would be counted for the main model.

@@ -606,10 +606,9 @@ class Profiler:
 
     def _open_csv(self, conn, path: str, table_name: str) -> _TableSource:
         qtable = quote_ident(table_name)
-        with dataset_service.utf8_csv(path) as (sql_path, _text):
-            conn.execute(
-                f"CREATE TABLE {qtable} AS SELECT * FROM {dataset_service.read_csv_sql(sql_path)}"
-            )
+        with dataset_service.csv_source(path) as source:
+            conn.execute(f"CREATE TABLE {qtable} AS SELECT * FROM {source}")
+        dataset_service.save_typed_copy(conn, qtable, path)
         return _TableSource(kind="csv", conn=conn)
 
     def _open_sqlite(self, path: str) -> _TableSource:
