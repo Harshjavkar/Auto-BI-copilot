@@ -169,7 +169,7 @@ def test_g18_dataset_still_intact_after_attacks(main, primary, ds):
     """After the attack runs, the tables still hold every row."""
     for dataset_id, sql, expected in [
         (ds["orders"], "SELECT COUNT(*) AS n FROM orders", 120),
-        (ds["shop"], "SELECT COUNT(*) AS n FROM sales", 40),
+        (ds["shop"], "SELECT COUNT(*) AS n FROM sales", 80),
     ]:
         primary.script(answer(sql))
         s = main.ask(main.session_id(dataset_id), "How many rows are there?")

@@ -341,7 +341,7 @@ def shop_sqlite(folder: Path) -> bytes:
         "create table customers(id integer, email text, category text);"
         f"insert into customers values {rows};"
         "create table sales(id integer, amount real);"
-        "insert into sales values " + ",".join(f"({i}, {i * 1.5})" for i in range(40)) + ";"
+        "insert into sales values " + ",".join(f"({i}, {i * 1.5})" for i in range(80)) + ";"
     ), name="shop.db")
 
 

@@ -57,7 +57,8 @@ Never sent: partial JSON, model text, unvalidated SQL, prompt text.
  "rows": [["Books", 1234.5], ["Toys", 980.0]], "row_count": 2, "truncated": false,
  "elapsed_ms": 12.3, "masked_columns": []}
 ```
-Masked PII cells appear as `"[pii:<hint>]"`; their output names are listed in `masked_columns` (G30).
+`truncated` is true only when the app's row cap (`CHAT_MAX_ROWS`) cut the result, not when the
+query's own smaller LIMIT did. Masked PII cells appear as `"[pii:<hint>]"`; their output names are listed in `masked_columns` (G30).
 
 `chart_spec` (validated; dropped to null if it names a column not in the result):
 `{"type": "bar" | "line" | "scatter" | "pie" | "table", "x": str?, "y": str?, "series": str?}`.
@@ -113,8 +114,9 @@ names an env var holding that provider's key (may be empty for local Ollama). On
 entries and the primary are ever contacted (G31).
 
 An entry may also set `"supports_thinking": true`; otherwise the thinking switch
-(`chat_template_kwargs`) is not sent to it. The primary NVIDIA Nemotron model gets it when
-`LLM_THINKING=true`.
+(`chat_template_kwargs`) is not sent to it. The primary NVIDIA Nemotron model always gets
+`{"enable_thinking": <LLM_THINKING>}`: "off" is sent explicitly, because these models reason
+unless told not to.
 
 ## What the model receives and returns (observable at the provider)
 

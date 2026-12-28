@@ -4,7 +4,7 @@ Continue from this file, `docs/PHASES.md` (the plan and step numbers), `docs/con
 `git log`. Replace old text; keep it short and correct.
 
 ## Now
-Step 1 (Phase 3): reviewing uncommitted chat routes, sessions, rate limit, result masking.
+Phase 3 done (steps 1-3). Starting step 4 (Phase 4, Ask tab).
 
 ## Rules for this run
 - Main folder, branch `phase-3` only. No worktrees, no push, no merge to main, no PR.
@@ -15,15 +15,23 @@ Step 1 (Phase 3): reviewing uncommitted chat routes, sessions, rate limit, resul
 ## Done, with evidence
 - Phases 1 and 2 (gate passed at `cc3e741`).
 - Step 0: plan in `docs/PHASES.md`.
+- Steps 1-3: `check.ps1` ALL CHECKS PASSED (886 unit tests), `verification/phase3` 173 passed, OpenAPI and TS types exported.
 
-## Uncommitted work (do not discard)
-Chat routes, sessions, rate limit, result masking and tests; plotly in `frontend/package.json`.
+### Tests changed in Phase 3 (all test faults, contract was right or was clarified)
+- `test_truncated_when_more_rows_exist` (unit): `LIMIT 7` is no longer "truncated"; it contradicted the black-box G21 test.
+- `test_failover_on_unusable_response` (unit): empty/null content moved to a new test that expects no failover; G24 counts it as a validation attempt.
+- `harness.shop_sqlite` and `test_g18_dataset_still_intact_after_attacks`: `sales` has 80 rows, not 40; G21 needs more rows than the cap of 50.
+- `test_g28_history_never_crosses_sessions`: the fake now answers the orders session with a query on `orders`; the old one queried `people` there, which G19 must reject.
+- `test_g31_thinking_switch_follows_config`: with thinking off, expects an explicit `enable_thinking: false`; contract updated.
+
+## Uncommitted work
+None expected, except the stray `test_g28_g32_chat.py`.
 
 ## Failing tests
-`verification/phase3` baseline 2026-12-28: 155 passed, 18 failed (grouping in step 2).
+None known.
 
 ## Next action
-Finish step 1, then step 2.
+Step 4: `frontend/lib/chat.ts` (stream reader), `components/ask-tab.tsx`.
 
 ## Commands
 - Backend checks: `scripts\check.ps1`

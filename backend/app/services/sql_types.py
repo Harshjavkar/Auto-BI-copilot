@@ -30,6 +30,9 @@ class GuardedQuery:
     dialect: Dialect
     tables: frozenset[str]
     limit: int
+    # False when the query's own LIMIT is below the app's row cap, so stopping there is
+    # what was asked for and not a truncation.
+    capped: bool = True
 
 
 @dataclass(frozen=True)
@@ -43,7 +46,7 @@ class QueryResult:
     columns: list[ResultColumn]
     rows: list[list[Any]]  # JSON-safe values only (str/int/float/bool/None)
     row_count: int
-    truncated: bool  # True when more rows existed than ``limit``
+    truncated: bool  # True when the app's row cap cut the result
     elapsed_ms: float
     masked_columns: list[str] = field(default_factory=list)  # output names masked as PII
 

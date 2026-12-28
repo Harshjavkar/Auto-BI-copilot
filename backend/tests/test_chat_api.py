@@ -460,3 +460,19 @@ def test_logs_hold_no_question_or_cells(h, caplog):
     h.ask(sid, "QLOG-7777 secret question text")
     assert "QLOG-7777" not in caplog.text
     assert "zqmail" not in caplog.text and "Books" not in caplog.text
+
+
+def test_deleting_a_dataset_removes_its_stored_questions(h):
+    from app.models.chat import ChatMessage, ChatSession
+
+    ds, other = h.upload(), h.upload()
+    kept = h.new_session(other)["id"]
+    h.ask(h.new_session(ds)["id"])
+    h.ask(kept)
+    assert h.c.delete(f"/api/datasets/{ds}").status_code == 204
+    db = db_module.get_session_factory()()
+    try:
+        assert [s.id for s in db.query(ChatSession)] == [kept]
+        assert [m.session_id for m in db.query(ChatMessage)] == [kept]
+    finally:
+        db.close()

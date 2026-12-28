@@ -277,7 +277,7 @@ def execute_query(
     finally:
         con.close()
 
-    truncated = len(raw_rows) > limit
+    truncated = query.capped and len(raw_rows) > limit
     rows = [[json_safe(v) for v in row] for row in raw_rows[:limit]]
     if types is None:
         types = [_sqlite_type(rows, i) for i in range(len(names))]

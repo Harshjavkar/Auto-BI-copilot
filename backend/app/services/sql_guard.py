@@ -171,7 +171,11 @@ def guard_sql(
         sql, dialect=dialect, allowed_tables=allowed_tables, max_rows=max_rows
     )
     return GuardedQuery(
-        sql=render(tree, dialect), dialect=Dialect(dialect), tables=tables, limit=limit
+        sql=render(tree, dialect),
+        dialect=Dialect(dialect),
+        tables=tables,
+        limit=limit,
+        capped=limit >= max_rows,
     )
 
 

@@ -10,9 +10,9 @@ guardrails (G33 onward) before building.
 - [x] Step 0 - Save this plan in the repo.
 
 ## Phase 3 - Chat backend
-- [ ] 1. Review uncommitted work against the contract; pyright and format clean; `check.ps1` passes; commit.
-- [ ] 2. `verification/phase3`: fix failures by root cause. G18-G22, G26, G27, G30 must reach zero failures.
-- [ ] 3. `scripts\export_openapi.ps1`, then `npm run types`. Repeat whenever the API changes.
+- [x] 1. Review uncommitted work against the contract; pyright and format clean; `check.ps1` passes; commit.
+- [x] 2. `verification/phase3`: fix failures by root cause. G18-G22, G26, G27, G30 must reach zero failures.
+- [x] 3. `scripts\export_openapi.ps1`, then `npm run types`. Repeat whenever the API changes.
 
 ## Phase 4 - Chat UI and charts
 - [ ] 4. "Ask" tab: sessions, streaming, stop, plain-word progress, explanation, chart, table, View SQL, truncated/masked/flagged states, message for every error code, history with "Ask again", privacy notice, default `schema_only`.

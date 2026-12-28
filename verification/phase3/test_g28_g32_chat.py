@@ -45,7 +45,8 @@ def test_g28_history_never_crosses_sessions(main, primary, ds):
     assert "QISO-1111" in primary.calls[1].raw, "prior turn of the same session not sent"
 
     n = len(primary.calls)
-    primary.script(answer("SELECT COUNT(*) AS n FROM people"))
+    primary.script(answer("SELECT COUNT(*) AS n FROM people"),
+                   answer("SELECT COUNT(*) AS n FROM orders"))
     s2 = main.session_id(ds["people"])
     b1 = main.ask(s2, "QISO-2222 how many people")
     s3 = main.session_id(ds["orders"])  # same dataset, new session: also no carry-over
@@ -274,7 +275,8 @@ def test_g31_thinking_switch_follows_config(fresh, primary, fallback):
     dataset_id = off.upload("orders.csv", orders_csv())
     primary.script(answer("SELECT COUNT(*) AS n FROM orders"))
     assert off.ask(off.session_id(dataset_id), "How many orders?").answer
-    assert primary.calls and all("chat_template_kwargs" not in c.body for c in primary.calls)
+    assert primary.calls and all(
+        c.body["chat_template_kwargs"] == {"enable_thinking": False} for c in primary.calls)
 
     env = llm_env(primary, fallback)
     fb = json.loads(env["LLM_FALLBACKS"])

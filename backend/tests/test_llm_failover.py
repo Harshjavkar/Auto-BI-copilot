@@ -185,14 +185,21 @@ async def test_failover_on_timeout_and_connection_error():
         assert resp.model == "fb1-model"
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [completion(choices=False), completion(content=""), completion(content=None)],
-    ids=["no-choices", "empty", "null"],
-)
-async def test_failover_on_unusable_response(payload):
+@pytest.mark.parametrize("content", ["", None], ids=["empty", "null"])
+async def test_empty_answer_is_returned_without_failover_or_cooldown(content):
+    servers = FakeServers({"primary.test": [(200, completion(content=content))] * 2})
+    client = make_client(servers, make_settings([FALLBACK_1]))
+    assert (await call(client)).content == ""
+    assert (await call(client)).content == ""
+    assert servers.hosts() == ["primary.test", "primary.test"]
+
+
+async def test_failover_on_unusable_response():
     servers = FakeServers(
-        {"primary.test": [(200, payload)], "fallback-one.test": [(200, completion())]}
+        {
+            "primary.test": [(200, completion(choices=False))],
+            "fallback-one.test": [(200, completion())],
+        }
     )
     client = make_client(servers, make_settings([FALLBACK_1]))
     resp = await call(client)

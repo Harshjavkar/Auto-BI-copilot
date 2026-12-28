@@ -5,7 +5,7 @@ explicitly configured chain of OpenAI-compatible fallbacks (G31, G32):
 
 * HTTP retries are the SDK's own (``LLM_SDK_MAX_RETRIES``, async backoff).
 * Quota/credit exhaustion (402), 429 or 5xx after SDK retries, timeouts, connection
-  errors and unusable answers move the request to the next configured provider and put
+  errors and malformed responses (no choices) move the request to the next configured provider and put
   the failed one in a process-wide cooldown (``LLM_COOLDOWN_SECONDS``).
 * 401/403 raise :class:`LLMAuthError` and are never failed over.
 * Only the primary and ``LLM_FALLBACKS`` are contacted; every provider gets the same
@@ -414,9 +414,11 @@ class NvidiaLLMClient(LLMClient):
             raise LLMTruncated()
         if finish_reason == "content_filter":
             raise LLMContentFiltered()
+        # Empty text is a bad answer, not a provider outage: the caller counts it as one
+        # validation attempt (G24) and the provider is not put in cooldown.
         content = choice.message.content
-        if not isinstance(content, str) or not content.strip():
-            raise LLMUnusableResponse()
+        if not isinstance(content, str):
+            content = ""
         reasoning = getattr(choice.message, "reasoning_content", None)
         usage = _usage(completion)
         logger.info(

@@ -23,3 +23,20 @@
 ### CSV types are inferred from the whole file
 - **Decision:** `sample_size=-1`, through one shared reader (`read_csv_sql`).
 - **Why:** With DuckDB's default sample, a text value far down a numeric column passed upload and then crashed profile and preview.
+
+## Phase 3
+
+### Empty model output is a bad answer, not an outage
+- **Decision:** Empty text counts as one validation attempt. Only a response without choices, HTTP errors and timeouts fail over and start a cooldown.
+- **Why:** The contract (G24) says any invalid output is a validation attempt. Treating it as an outage cooled down a healthy provider and turned later questions into `model_unavailable`.
+
+### `truncated` means the app's cap cut the result
+- **Decision:** `LIMIT 5` on a larger table is not truncated; hitting `CHAT_MAX_ROWS` is.
+- **Why:** The UI warns about truncated results. "Top 5" is what the user asked for.
+
+### Thinking off is sent explicitly
+- **Decision:** The primary model always receives `enable_thinking` true or false.
+- **Why:** NVIDIA's guide says reasoning is on by default for these models, so leaving the switch out would make "thinking off" do nothing. Fallbacks get it only with `supports_thinking`.
+
+### Deleting a dataset deletes its chat
+- **Decision:** Sessions and stored questions go with the dataset.

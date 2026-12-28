@@ -102,7 +102,7 @@ def test_truncated_when_more_rows_exist(env, which, dialect):
     r = _run(env, getattr(env, which), "SELECT * FROM orders", Dialect(dialect), max_rows=10)
     assert r.row_count == 10 and r.truncated is True
     r = _run(env, getattr(env, which), "SELECT * FROM orders LIMIT 7", Dialect(dialect))
-    assert r.row_count == 7 and r.truncated is True
+    assert r.row_count == 7 and r.truncated is False  # the query asked for 7
     r = _run(env, getattr(env, which), "SELECT COUNT(*) FROM orders", Dialect(dialect))
     assert r.row_count == 1 and r.truncated is False and r.rows[0][0] == 500
     r = _run(env, getattr(env, which), "SELECT * FROM orders LIMIT 0", Dialect(dialect))

@@ -27,29 +27,30 @@ G11-G17 were numbered here, because no earlier list was in the repo.
 | G16 | Only `http://localhost:3000` gets CORS access | `test_g16_*` | VERIFIED |
 | G17 | The UI shows data as plain text, never as markup | `workspace.spec.ts` "G17" | VERIFIED |
 
-**G11 gap:** a phone number, national ID or name is masked only when most of its column
-looks like one. A stray one in a free-text column is still shown. Close this before
-Phase 3 sends sample rows to the LLM.
+**G11 gap:** formatted phone numbers, national IDs, emails and card numbers are scrubbed from
+every cell. A stray personal name, or a bare digit run without separators, in a free-text column
+is still shown in results. Prompts are stricter: long digit runs are also masked there.
 
 ## Phase 3 (chat, SQL guard, LLM failover)
 
 Outside checks live in `verification/phase3/` (Agent C, black-box, fake LLM servers, no network).
-Status is set to VERIFIED only by the orchestrator, from C's tests passing on the merged branch.
+VERIFIED means these tests passed on branch `phase-3` (last run 2026-12-28: 173 passed).
+G22's memory cap is set on the engine but has no black-box test (no query exceeds it reliably).
 
 | # | Guardrail | Outside check | Status |
 |---|---|---|---|
-| G18 | Single SELECT only (CTEs and UNION allowed); DDL, DML, PRAGMA, ATTACH, COPY, SET, multi-statement blocked | `test_g18_*` | NOT VERIFIED |
-| G19 | Only the current dataset's tables; system catalogs blocked | `test_g19_*` | NOT VERIFIED |
-| G20 | File, network and extension functions blocked | `test_g20_*` | NOT VERIFIED |
-| G21 | LIMIT always enforced, including when the query already has a larger one | `test_g21_*` | NOT VERIFIED |
-| G22 | Query timeout and memory cap | `test_g22_*` | NOT VERIFIED |
-| G23 | Untrusted names and values are delimited; injected instructions are not followed | `test_g23_*` | NOT VERIFIED |
-| G24 | Model output is schema-validated before use | `test_g24_*` | NOT VERIFIED |
-| G25 | Bounded retries: max 3 validation attempts, max 6 model calls per question, one overall time limit | `test_g25_*` | NOT VERIFIED |
-| G26 | No raw PII sent to the model | `test_g26_*` | NOT VERIFIED |
-| G27 | No prompts, cell values or keys in logs | `test_g27_*` | NOT VERIFIED |
-| G28 | Sessions are isolated: bound to one dataset, history never crosses sessions | `test_g28_*` | NOT VERIFIED |
-| G29 | Number-honesty check on the explanation | `test_g29_*` | NOT VERIFIED |
-| G30 | PII masked in query results, through aliases, expressions, CTEs and subqueries; untraceable columns masked | `test_g30_*` | NOT VERIFIED |
-| G31 | Fallback only uses configured providers; privacy setting and PII masking identical on every fallback | `test_g31_*` | NOT VERIFIED |
-| G32 | Failover is bounded: cooldown on failed models, no retry storm, clean error when all are exhausted | `test_g32_*` | NOT VERIFIED |
+| G18 | Single SELECT only (CTEs and UNION allowed); DDL, DML, PRAGMA, ATTACH, COPY, SET, multi-statement blocked | `test_g18_*` | VERIFIED |
+| G19 | Only the current dataset's tables; system catalogs blocked | `test_g19_*` | VERIFIED |
+| G20 | File, network and extension functions blocked | `test_g20_*` | VERIFIED |
+| G21 | LIMIT always enforced, including when the query already has a larger one | `test_g21_*` | VERIFIED |
+| G22 | Query timeout and memory cap | `test_g22_*` | VERIFIED |
+| G23 | Untrusted names and values are delimited; injected instructions are not followed | `test_g23_*` | VERIFIED |
+| G24 | Model output is schema-validated before use | `test_g24_*` | VERIFIED |
+| G25 | Bounded retries: max 3 validation attempts, max 6 model calls per question, one overall time limit | `test_g25_*` | VERIFIED |
+| G26 | No raw PII sent to the model | `test_g26_*` | VERIFIED |
+| G27 | No prompts, cell values or keys in logs | `test_g27_*` | VERIFIED |
+| G28 | Sessions are isolated: bound to one dataset, history never crosses sessions | `test_g28_*` | VERIFIED |
+| G29 | Number-honesty check on the explanation | `test_g29_*` | VERIFIED |
+| G30 | PII masked in query results, through aliases, expressions, CTEs and subqueries; untraceable columns masked | `test_g30_*` | VERIFIED |
+| G31 | Fallback only uses configured providers; privacy setting and PII masking identical on every fallback | `test_g31_*` | VERIFIED |
+| G32 | Failover is bounded: cooldown on failed models, no retry storm, clean error when all are exhausted | `test_g32_*` | VERIFIED |

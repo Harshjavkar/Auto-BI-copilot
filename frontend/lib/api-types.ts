@@ -114,11 +114,72 @@ export interface paths {
         put?: never;
         /**
          * Llm Ping
-         * @description Send a tiny fixed prompt to the LLM and return {ok, model, latency_ms}.
+         * @description Send a tiny fixed prompt and return ``{ok, model, latency_ms}``.
          *
-         *     No user-supplied prompt text is accepted.
+         *     ``model`` is the model that answered (a fallback when the primary is unavailable).
+         *     401 ``llm_auth_error`` when a key is rejected; 503 ``model_unavailable`` when every
+         *     configured model fails.
          */
         post: operations["llm_ping_api_llm_ping_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/datasets/{dataset_id}/chat/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sessions */
+        get: operations["list_sessions_api_datasets__dataset_id__chat_sessions_get"];
+        put?: never;
+        /** Create Session */
+        post: operations["create_session_api_datasets__dataset_id__chat_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_chat_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Session */
+        delete: operations["delete_session_api_chat_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Answer one question as ``text/event-stream``.
+         *
+         *     Everything that can fail before the model is called (bad id or body, unknown session
+         *     or deleted dataset, rate limit) is a plain JSON error, before the stream starts.
+         */
+        post: operations["ask_api_chat_sessions__session_id__messages_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -146,6 +207,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AskRequest */
+        AskRequest: {
+            /** Question */
+            question: string;
+        };
         /** Body_upload_dataset_api_datasets_post */
         Body_upload_dataset_api_datasets_post: {
             /**
@@ -153,6 +219,63 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** ChatMessageOut */
+        ChatMessageOut: {
+            /** Id */
+            id: string;
+            /** Question */
+            question: string;
+            /** Sql */
+            sql?: string | null;
+            /** Explanation */
+            explanation?: string | null;
+            /**
+             * Explanation Flagged
+             * @default false
+             */
+            explanation_flagged: boolean;
+            /** Chart Spec */
+            chart_spec?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "answered" | "failed";
+            error?: components["schemas"]["ErrorInfo"] | null;
+            /** Model */
+            model?: string | null;
+            /** Created At */
+            created_at: string;
+        };
+        /** ChatSessionDetail */
+        ChatSessionDetail: {
+            session: components["schemas"]["ChatSessionOut"];
+            /** Messages */
+            messages: components["schemas"]["ChatMessageOut"][];
+        };
+        /** ChatSessionList */
+        ChatSessionList: {
+            /** Sessions */
+            sessions: components["schemas"]["ChatSessionOut"][];
+        };
+        /** ChatSessionOut */
+        ChatSessionOut: {
+            /** Id */
+            id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /**
+             * Privacy Mode
+             * @enum {string}
+             */
+            privacy_mode: "schema_only" | "schema_plus_samples";
+            /** Sample Rows */
+            sample_rows: number;
+            /** Created At */
+            created_at: string;
         };
         /** ColumnInfo */
         ColumnInfo: {
@@ -198,6 +321,13 @@ export interface components {
              * @default false
              */
             sampled: boolean;
+        };
+        /** CreateSessionRequest */
+        CreateSessionRequest: {
+            /** Privacy Mode */
+            privacy_mode?: ("schema_only" | "schema_plus_samples") | null;
+            /** Sample Rows */
+            sample_rows?: number | null;
         };
         /** DatasetDetail */
         DatasetDetail: {
@@ -302,6 +432,13 @@ export interface components {
             count: number;
             /** Percent */
             percent: number;
+        };
+        /** ErrorInfo */
+        ErrorInfo: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -695,6 +832,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LLPingResponse"];
+                };
+            };
+        };
+    };
+    list_sessions_api_datasets__dataset_id__chat_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSessionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_session_api_datasets__dataset_id__chat_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateSessionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_chat_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSessionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_session_api_chat_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_chat_sessions__session_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

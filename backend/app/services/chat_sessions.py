@@ -21,6 +21,8 @@ import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Any, Optional
 
+from sqlalchemy import select
+
 from ..core.db import get_session_factory
 from ..core.errors import AppError, NotFoundError, QuestionTimeout, ValidationError
 from ..models.chat import ChatMessage, ChatSession
@@ -170,6 +172,13 @@ def delete_session(session_id: str) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def delete_for_dataset(db, dataset_id: str) -> None:
+    """Remove a dataset's sessions and questions. The caller commits."""
+    ids = select(ChatSession.id).where(ChatSession.dataset_id == dataset_id)
+    db.query(ChatMessage).filter(ChatMessage.session_id.in_(ids)).delete(synchronize_session=False)
+    db.query(ChatSession).filter(ChatSession.dataset_id == dataset_id).delete()
 
 
 def load_history(session_id: str, turns: int = HISTORY_TURNS) -> list[tuple[str, str]]:
